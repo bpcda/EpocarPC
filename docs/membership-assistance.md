@@ -33,3 +33,7 @@ Rollback applicativo: ritirare il frontend di assistenza senza rieseguire vecchi
 ## Verifiche
 
 Test PostgreSQL isolati con i trigger reali v6/v7/v9: permessi, revisione, idempotenza, accettazioni mancanti, evidenze private, storico immutabile, compatibilità invio autonomo e pending della Tesoreria. Test UI e browser desktop/mobile con dati sintetici per correzioni, conflitti, conferma e invio documentato. Nessuna diagnosi su una persona reale è effettuata automaticamente.
+
+## Correzione permessi delle bozze elettroniche
+
+`setup/membership-application-grants-v2.sql` ripristina i grant UPDATE sulle sole colonne del richiedente, già previsti da v7, senza assegnare UPDATE sull’intera tabella o cambiare RLS e decisioni. Diagnosi verificata il 1 dicembre 2026 sull’istanza Epocar: INSERT era consentito, mentre UPDATE era limitato a email, file_path, filename, full_name, requested_category e status. Per questo la compilazione diretta poteva riuscire e la ripresa di una bozza elettronica fallire con permission denied. I test riproducono questi grant ridotti e verificano l’invio dopo la riparazione, la protezione degli esiti e l’isolamento tra account. Non dedurre lo stato dell’installazione dalla sola presenza delle colonne; controllare anche i privilegi.

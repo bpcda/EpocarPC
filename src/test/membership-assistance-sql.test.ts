@@ -91,5 +91,21 @@ it("keeps assisted submissions admin-only, revisioned, documented and compatible
   as(other,`update membership_applications set ${decl.map(k=>k+"=now()").join(",")},status='submitted' where id='${second}'`);
   expect(sql(`select submission_method from membership_applications where id='${second}'`)).toBe("self");
   expect(sql(`select char_length(full_name) from membership_applications where id='${second}'`)).toBe("121");
+
+  // Reproduce the live drift: INSERT works, but v6 grants cannot UPDATE electronic drafts.
+  const resumed = randomUUID(),applicant = randomUUID();
+  sql(`insert into auth.users values('${applicant}')`);
+  const electronicColumns = 'first_name,last_name,birth_date,birth_place,tax_code,phone,address,postal_code,city,province,motivation,applicant_notes,statute_accepted_at,regulation_accepted_at,admission_requested_at,rules_commitment_at,privacy_accepted_at,communications_consent_at,declarations_version,application_kind';
+  sql(`revoke update (${electronicColumns}) on membership_applications from authenticated`);
+  as(applicant,`insert into membership_applications(id,user_id,full_name,email,application_kind,declarations_version)values('${resumed}','${applicant}','Bozza','resume@example.invalid','electronic','2026-10')`);
+  expect(()=>as(applicant,`update membership_applications set ${patch} where id='${resumed}'`)).toThrow(/permission denied/);
+  const grantsRepair=readFileSync('setup/membership-application-grants-v2.sql','utf8');
+  sql(grantsRepair); sql(grantsRepair);
+  expect(as(other,`with changed as(update membership_applications set first_name='Other account' where id='${resumed}' returning id) select count(*) from changed`)).toBe('0');
+  as(applicant,`update membership_applications set ${patch},${decl.map(k=>k+"=now()").join(',')},status='submitted' where id='${resumed}'`);
+  expect(sql(`select status from membership_applications where id='${resumed}'`)).toBe('submitted');
+  expect(sql("select has_table_privilege('authenticated','public.membership_applications','UPDATE')")).toBe('f');
+  expect(()=>as(applicant,`update membership_applications set approved_at=now() where id='${resumed}'`)).toThrow();
+  expect(as(other,`with changed as(update membership_applications set address='Other account' where id='${resumed}' returning id) select count(*) from changed`)).toBe('0');
  }finally{docker(["rm","-f",name]);}
 },120000);
