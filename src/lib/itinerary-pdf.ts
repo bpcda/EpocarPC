@@ -6,7 +6,7 @@ import semibold from "@/assets/pdf/Inter-Semibold.ttf?url";
 import headline from "@/assets/pdf/BebasNeue-Regular.ttf?url";
 import logo from "@/assets/logo-epocar.png";
 import { supabase } from "@/integrations/supabase/client";
-import { itineraryRecommendationCategories, itineraryVehicles, type Itinerary } from "./itineraries";
+import { formatItineraryDuration, itineraryRecommendationCategories, itineraryVehicles, type Itinerary } from "./itineraries";
 
 const burgundy: [number, number, number] = [77, 29, 27];
 const base64 = (bytes: Uint8Array) => { let out = ""; for (let i=0;i<bytes.length;i+=8192) out += String.fromCharCode(...bytes.subarray(i,i+8192)); return btoa(out); };
@@ -84,7 +84,7 @@ export async function buildItineraryPdf(row: Itinerary, options: { cover?: strin
  }
  title("Il percorso");
  text("Partenza: "+row.start,10,true);text("Arrivo: "+row.finish,10,true);
- const info=[row.vehicles.map(v=>itineraryVehicles[v]).join(", "),row.distance_km!=null ? row.distance_km.toLocaleString("it-IT")+" km indicativi" : "",row.duration_minutes!=null ? row.duration_minutes+" minuti indicativi" : ""].filter(Boolean).join(" · ");
+ const info=[row.vehicles.map(v=>itineraryVehicles[v]).join(", "),row.distance_km!=null ? row.distance_km.toLocaleString("it-IT")+" km indicativi" : "",row.duration_minutes!=null ? formatItineraryDuration(row.duration_minutes)+" indicativi" : ""].filter(Boolean).join(" · ");
  if(info)text(info,9);
  if(row.map_url){
   title("Apri la mappa");

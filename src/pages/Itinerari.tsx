@@ -11,7 +11,7 @@ import PageMeta from "@/components/PageMeta";
 import RichText from "@/components/RichText";
 import { Button } from "@/components/ui/button";
 import { ItineraryControls, ItineraryPagination } from "@/components/itineraries/ItineraryControls";
-import { itineraryRecommendationCategories, useItineraryCommunity, itineraryVehicles, loadItinerary, useItineraries, type ItineraryFilters } from "@/lib/itineraries";
+import { formatItineraryDuration, itineraryRecommendationCategories, useItineraryCommunity, itineraryVehicles, loadItinerary, useItineraries, type ItineraryFilters } from "@/lib/itineraries";
 import NotFound from "./NotFound";
 
 export default function Itinerari() {
@@ -34,7 +34,7 @@ export default function Itinerari() {
                 <ItineraryCover row={row} className="aspect-[4/3] w-full object-cover" />
                 <article className="p-5 space-y-3 break-words"><p className="text-sm text-muted-foreground">{row.area}</p><h2 className="font-headline text-3xl">{row.title}</h2><p className="text-sm"><span className="font-semibold">{row.source === "community" ? "Community" : "Redazione"}</span> · {row.author_name ?? "Redazione Epocar"}</p>{available.data && <ItineraryRating row={row} />}<p className="text-sm leading-relaxed line-clamp-3">{row.summary}</p>
                   <p className="text-sm text-muted-foreground">{row.vehicles.map(v => itineraryVehicles[v]).join(" · ")}</p>
-                  {(row.distance_km || row.duration_minutes) && <p className="text-sm">{[row.distance_km && `${row.distance_km.toLocaleString("it-IT")} km`, row.duration_minutes && `${row.duration_minutes} min`].filter(Boolean).join(" · ")} · indicativi</p>}
+                  {(row.distance_km || row.duration_minutes) && <p className="text-sm">{[row.distance_km && `${row.distance_km.toLocaleString("it-IT")} km`, row.duration_minutes && formatItineraryDuration(row.duration_minutes)].filter(Boolean).join(" · ")} · indicativi</p>}
                   <span className="inline-block underline underline-offset-4">Scopri il percorso →</span>
                 </article>
               </Link></li>)}</ul>}
@@ -63,7 +63,7 @@ export function ItineraryDetail() {
           <div><dt className="text-sm text-muted-foreground">Arrivo</dt><dd className="break-words">{row.finish}</dd></div>
           {row.vehicles.length > 0 && <div><dt className="text-sm text-muted-foreground">Mezzi indicati</dt><dd>{row.vehicles.map(v => itineraryVehicles[v]).join(", ")}</dd></div>}
           {row.distance_km !== null && <div><dt className="text-sm text-muted-foreground">Distanza indicativa</dt><dd>{row.distance_km.toLocaleString("it-IT")} km</dd></div>}
-          {row.duration_minutes !== null && <div><dt className="text-sm text-muted-foreground">Tempo indicativo di percorrenza</dt><dd>{row.duration_minutes} minuti</dd></div>}
+          {row.duration_minutes !== null && <div><dt className="text-sm text-muted-foreground">Tempo indicativo di percorrenza</dt><dd>{formatItineraryDuration(row.duration_minutes)}</dd></div>}
         </dl>
         <Button className="min-h-11 h-auto whitespace-normal" asChild><a href={row.map_url} target="_blank" rel="noopener noreferrer">Apri il percorso sulla mappa ↗</a></Button>
         <ItineraryPdfButton slug={row.slug} />

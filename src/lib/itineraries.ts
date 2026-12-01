@@ -139,3 +139,9 @@ export const reportReasons = { spam: "Spam", inappropriate: "Contenuto inappropr
 export const communityStates = { normal: "", hidden: "Nascosto dalla moderazione", removed: "Rimosso", orphan: "Da valutare dalla redazione" } as const;
 export const reportListSchema = z.object({ count: z.number().int(), rows: z.array(z.object({ id: z.string().uuid(), itinerary_id: z.string().uuid(), review_id: z.string().uuid().nullable(), title: z.string(), slug: z.string(), reason: z.string(), note: z.string(), revision: z.number().int(), itinerary_revision: z.number().int(), review_revision: z.number().int().nullable(), review_hidden: z.boolean().nullable(), comment: z.string().nullable(), score: z.number().nullable(), community_state: z.enum(["normal", "hidden", "removed", "orphan"]), reporter_name: z.string().nullable(), created_at: z.string() })) });
 export const historySchema = z.object({ count: z.number().int(), rows: z.array(z.object({ id: z.number(), action: z.string(), reason: z.string(), created_at: z.string() })) });
+
+export function formatItineraryDuration(minutes: number): string {
+  const hours = Math.floor(minutes / 60);
+  const remainder = minutes % 60;
+  return hours ? `${hours}h${remainder ? ` ${remainder} min` : ""}` : `${minutes} min`;
+}

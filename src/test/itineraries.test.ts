@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { emptyItinerary, itineraryInputSchema, itinerarySlug, listItineraries, loadItinerary, saveItinerary, uploadItineraryImage } from "@/lib/itineraries";
+import { formatItineraryDuration, emptyItinerary, itineraryInputSchema, itinerarySlug, listItineraries, loadItinerary, saveItinerary, uploadItineraryImage } from "@/lib/itineraries";
 
 const api = vi.hoisted(() => ({ from: vi.fn(), rpc: vi.fn(), storage: { from: vi.fn() } }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: api }));
@@ -60,5 +60,11 @@ it("validates recommendation categories, limits, optional fields and legacy empt
   expect(itineraryInputSchema.safeParse({ ...base, recommendations: [item, { ...item, category: "experience" }] }).success).toBe(true);
   for (const recommendations of [Array(21).fill(item), [{ ...item, category: "other" }], [{ ...item, name: " " }], [{ ...item, map_url: "http://example.com" }], [{ ...item, description: "x".repeat(2001) }]]) {
     expect(itineraryInputSchema.safeParse({ ...base, recommendations }).success).toBe(false);
+  }
+});
+
+it("formats itinerary durations in hours above 59 minutes", () => {
+  for (const [minutes, label] of [[1,"1 min"],[59,"59 min"],[60,"1h"],[61,"1h 1 min"],[120,"2h"],[130,"2h 10 min"]] as const) {
+    expect(formatItineraryDuration(minutes)).toBe(label);
   }
 });
