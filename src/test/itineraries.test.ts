@@ -52,3 +52,13 @@ describe("itinerary boundaries", () => {
     expect(api.storage.from).not.toHaveBeenCalled();
   });
 });
+
+it("validates recommendation categories, limits, optional fields and legacy empty defaults", () => {
+  const base = { ...emptyItinerary(), title: "Giro", slug: "giro" };
+  const item = { category: "food", name: "Trattoria", location: "", description: "", map_url: "" };
+  expect(itineraryInputSchema.parse({ ...base, recommendations: undefined }).recommendations).toEqual([]);
+  expect(itineraryInputSchema.safeParse({ ...base, recommendations: [item, { ...item, category: "experience" }] }).success).toBe(true);
+  for (const recommendations of [Array(21).fill(item), [{ ...item, category: "other" }], [{ ...item, name: " " }], [{ ...item, map_url: "http://example.com" }], [{ ...item, description: "x".repeat(2001) }]]) {
+    expect(itineraryInputSchema.safeParse({ ...base, recommendations }).success).toBe(false);
+  }
+});

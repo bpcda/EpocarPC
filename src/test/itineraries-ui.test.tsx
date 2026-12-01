@@ -90,3 +90,41 @@ it("reorders stops, saves a draft and returns to the itinerary dashboard", async
   await waitFor(() => expect(saveItinerary).toHaveBeenCalledWith(expect.objectContaining({ title: "Nuovo giro", slug: "nuovo-giro", published: false, stops: [expect.objectContaining({ name: "Seconda" }), expect.objectContaining({ name: "Prima" })] }), 0, "admin"));
   await screen.findByText("Elenco itinerari");
 });
+
+it("shows suggestions as plain text with safe map links and hides an empty section", async () => {
+  vi.mocked(loadItinerary).mockResolvedValue({ ...row(), recommendations: [{ category: "food", name: "Trattoria", location: "Borgo", description: "<b>Consiglio</b>", map_url: "https://example.com/mappa" }, { category: "experience", name: "Museo", location: "", description: "Una visita", map_url: "" }] });
+  const detail = <Routes><Route path="/itinerari/:slug" element={<ItineraryDetail />} /></Routes>;
+  show(detail, "/itinerari/giro-dei-borghi");
+  await screen.findByRole("heading", { name: "Dove mangiare ed esperienze" });
+  expect(screen.getByText("<b>Consiglio</b>").querySelector("b")).toBeNull();
+  expect(screen.getByRole("link", { name: /Apri sulla mappa/ })).toHaveAttribute("rel", "noopener noreferrer");
+  cleanup(); vi.mocked(loadItinerary).mockResolvedValue(row());
+  show(detail, "/itinerari/giro-dei-borghi");
+  await screen.findByRole("heading", { name: "Giro dei borghi" });
+  expect(screen.queryByRole("heading", { name: "Dove mangiare ed esperienze" })).not.toBeInTheDocument();
+});
+
+it("edits, reorders and removes recommendations, then restores saved fields on reopening", async () => {
+  vi.spyOn(window, "confirm").mockReturnValue(true);
+  vi.mocked(saveItinerary).mockResolvedValue(row());
+  show(<Routes><Route path="/admin/itinerari/:id" element={<AdminItineraryEditor />} /><Route path="/admin" element={<p>Salvato</p>} /></Routes>, "/admin/itinerari/nuovo");
+  fireEvent.change(await screen.findByLabelText("Titolo *"), { target: { value: "Giro con soste" } });
+  fireEvent.click(screen.getByRole("button", { name: "Aggiungi consiglio" }));
+  fireEvent.change(screen.getByLabelText("Nome consiglio 1 *"), { target: { value: "Trattoria" } });
+  fireEvent.click(screen.getByRole("button", { name: "Aggiungi consiglio" }));
+  fireEvent.change(screen.getByLabelText("Categoria consiglio 2"), { target: { value: "experience" } });
+  fireEvent.change(screen.getByLabelText("Nome consiglio 2 *"), { target: { value: "Museo" } });
+  fireEvent.click(screen.getByRole("button", { name: "Sposta su consiglio 2" }));
+  expect(screen.getByLabelText("Nome consiglio 1 *")).toHaveValue("Museo");
+  fireEvent.click(screen.getByRole("button", { name: "Aggiungi consiglio" }));
+  fireEvent.click(screen.getByRole("button", { name: "Rimuovi consiglio 3" }));
+  fireEvent.click(screen.getByRole("button", { name: "Salva bozza" }));
+  await screen.findByText("Salvato");
+  const saved = vi.mocked(saveItinerary).mock.calls[0][0];
+  expect(saved.recommendations.map(item => item.name)).toEqual(["Museo", "Trattoria"]);
+  cleanup(); vi.mocked(loadItinerary).mockResolvedValue({ ...row(), ...saved });
+  show(<Routes><Route path="/admin/itinerari/:id" element={<AdminItineraryEditor />} /></Routes>, `/admin/itinerari/${saved.id}`);
+  expect(await screen.findByLabelText("Nome consiglio 1 *")).toHaveValue("Museo");
+  expect(screen.getByLabelText("Categoria consiglio 1")).toHaveValue("experience");
+  vi.mocked(window.confirm).mockRestore();
+});

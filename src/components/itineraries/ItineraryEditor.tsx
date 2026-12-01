@@ -8,7 +8,7 @@ import { useAuth } from "@/hooks/use-auth";
 import ContributorIdentity from "@/components/itineraries/ContributorIdentity";
 import ItineraryCover from "@/components/itineraries/ItineraryCover";
 import RichTextEditor from "@/components/RichTextEditor";
-import { communityStates, useContributor, emptyItinerary, itineraryInputSchema, itinerarySlug, itineraryVehicles, loadItinerary, saveItinerary, uploadItineraryImage, type ItineraryInput, type ItineraryStop } from "@/lib/itineraries";
+import { itineraryRecommendationCategories, communityStates, useContributor, emptyItinerary, itineraryInputSchema, itinerarySlug, itineraryVehicles, loadItinerary, saveItinerary, uploadItineraryImage, type ItineraryInput, type ItineraryStop, type ItineraryRecommendation } from "@/lib/itineraries";
 
 export default function ItineraryEditor({ community = false }: { community?: boolean }) {
   const { user } = useAuth();
@@ -36,7 +36,7 @@ export default function ItineraryEditor({ community = false }: { community?: boo
     void loadItinerary(id, community ? "mine" : "admin").then(row => {
       if (!active) return;
       if (!row) { setLoadError("Itinerario non disponibile."); return; }
-      setState(row.community_state ?? "normal"); setForm(row); setRevision(row.revision); setWasPublished(row.published); setLoaded(true);
+      setState(row.community_state ?? "normal"); setForm({ ...row, recommendations: row.recommendations ?? [] }); setRevision(row.revision); setWasPublished(row.published); setLoaded(true);
     }).catch(cause => { if (active) setLoadError(cause instanceof Error ? cause.message : "Caricamento non riuscito."); });
     return () => { active = false; };
   }, [id, isNew, community]);
@@ -53,6 +53,14 @@ export default function ItineraryEditor({ community = false }: { community?: boo
     const stops = [...form.stops];
     [stops[index], stops[index + offset]] = [stops[index + offset], stops[index]];
     update({ stops });
+  }
+  function recommendation(index: number, values: Partial<ItineraryRecommendation>) {
+    update({ recommendations: form.recommendations.map((item, i) => i === index ? { ...item, ...values } : item) });
+  }
+  function moveRecommendation(index: number, offset: number) {
+    const recommendations = [...form.recommendations];
+    [recommendations[index], recommendations[index + offset]] = [recommendations[index + offset], recommendations[index]];
+    update({ recommendations });
   }
   async function save(event: FormEvent) {
     event.preventDefault();
@@ -99,6 +107,18 @@ export default function ItineraryEditor({ community = false }: { community?: boo
                 <div className="flex flex-wrap gap-2"><Button variant="outline" type="button" disabled={!index} aria-label={`Sposta su tappa ${index + 1}`} onClick={() => move(index, -1)}>↑ Su</Button><Button variant="outline" type="button" disabled={index === form.stops.length - 1} aria-label={`Sposta giù tappa ${index + 1}`} onClick={() => move(index, 1)}>↓ Giù</Button><Button variant="ghost" type="button" aria-label={`Rimuovi tappa ${index + 1}`} onClick={() => { if (window.confirm("Rimuovere questa tappa?")) update({ stops: form.stops.filter((_, i) => i !== index) }); }}>Rimuovi</Button></div>
               </fieldset>)}
               <Button variant="outline" type="button" disabled={form.stops.length >= 50} onClick={() => update({ stops: [...form.stops, { name: "", location: "", description: "", map_url: "" }] })}>Aggiungi tappa</Button>
+            </section>
+            <section className="border bg-card p-5 space-y-4"><h2 className="font-headline text-2xl">Dove mangiare ed esperienze</h2>
+              <p className="text-sm text-muted-foreground">Consigli facoltativi per chi farà questo giro, indipendenti dalle tappe.</p>
+              {form.recommendations.map((item, index) => <fieldset key={index} className="min-w-0 border p-4 space-y-3"><legend className="font-semibold px-1">Consiglio {index + 1}</legend>
+                <label className="block">Categoria consiglio {index + 1}<select className="block w-full min-h-11 border border-input bg-background px-3" value={item.category} onChange={e => recommendation(index, { category: e.target.value as typeof item.category })}>{Object.entries(itineraryRecommendationCategories).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+                <label className="block">Nome consiglio {index + 1} *<Input required maxLength={160} value={item.name} onChange={e => recommendation(index, { name: e.target.value })} /></label>
+                <label className="block">Località consiglio {index + 1}<Input maxLength={300} value={item.location} onChange={e => recommendation(index, { location: e.target.value })} /></label>
+                <label className="block">Descrizione consiglio {index + 1}<Textarea maxLength={2000} value={item.description} onChange={e => recommendation(index, { description: e.target.value })} /></label>
+                <label className="block">Mappa consiglio {index + 1}<Input type="url" maxLength={2000} placeholder="https://…" value={item.map_url} onChange={e => recommendation(index, { map_url: e.target.value })} /></label>
+                <div className="flex flex-wrap gap-2"><Button variant="outline" type="button" disabled={!index} aria-label={`Sposta su consiglio ${index + 1}`} onClick={() => moveRecommendation(index, -1)}>↑ Su</Button><Button variant="outline" type="button" disabled={index === form.recommendations.length - 1} aria-label={`Sposta giù consiglio ${index + 1}`} onClick={() => moveRecommendation(index, 1)}>↓ Giù</Button><Button variant="ghost" type="button" aria-label={`Rimuovi consiglio ${index + 1}`} onClick={() => { if (window.confirm("Rimuovere questo consiglio?")) update({ recommendations: form.recommendations.filter((_, i) => i !== index) }); }}>Rimuovi</Button></div>
+              </fieldset>)}
+              <Button variant="outline" type="button" disabled={form.recommendations.length >= 20} onClick={() => update({ recommendations: [...form.recommendations, { category: "food", name: "", location: "", description: "", map_url: "" }] })}>Aggiungi consiglio</Button>
             </section>
           </div>
           <aside className="min-w-0 space-y-6">

@@ -55,3 +55,9 @@ Solo un admin può adottare un orfano: diventa una bozza editoriale firmata «Pr
 Test SQL su PostgreSQL temporaneo con rete disabilitata: proprietà, email non verificata, permessi, rate limit concorrenti, unicità voti, oscuramento, media, storage con policy permissive estranee, preflight incompleto e cancellazione account/adozione. Test interfaccia e browser desktop/mobile con risposte sintetiche; prima del rilascio verificare sul progetto corretto anche Storage e reinvio conferma email reali.
 
 Il modulo resta in src/lib/itineraries.ts; editor e presentazione non accedono alle tabelle private. Nessun tipo generato del progetto gestito è modificato. La community è limitata agli itinerari: nessun social generale, follower, messaggi, thread, newsletter o notifica WhatsApp.
+
+## Consigli su dove mangiare ed esperienze (v3)
+
+Dopo v2 applicare `setup/itineraries-recommendations-v3.sql` prima di pubblicare il frontend. Non rieseguire v2 dopo v3 senza reinstallare anche v3: v2 sostituirebbe la RPC di salvataggio. La migrazione v3 è rieseguibile e non modifica i consigli esistenti.
+
+La sezione facoltativa contiene fino a 20 consigli ordinati per itinerario (categoria `food`/`experience`, nome, località, descrizione come testo semplice e mappa HTTPS). È condivisa tra editor community e redazione e segue proprietà, revisioni e moderazione dell’itinerario. I client precedenti che omettono `recommendations` conservano i valori esistenti; un array vuoto esplicito li rimuove. I dati precedenti si leggono come elenco vuoto. Nessun servizio di ricerca locali o prenotazione.

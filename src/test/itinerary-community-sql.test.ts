@@ -16,7 +16,7 @@ it("enforces community ownership, moderation, feedback, media and account retire
   const asAnon = (query: string) => sql(`set role anon; ${query}`);
   const literal = (value: unknown) => `'${JSON.stringify(value).replace(/'/g, "''")}'::jsonb`;
   const record = (id = randomUUID(), published = true) => ({ id, title: "Itinerario della community", slug: "giro-" + id, summary: "Un giro", content: "<p>Paesaggio</p>", area: "Piacenza", start: "A", finish: "B", vehicles: ["auto"], image_url: "", cover_path: "", map_url: "https://maps.google.com/?q=B", distance_km: null, duration_minutes: null, stops: [], published });
-  const save = (row: ReturnType<typeof record>, revision = 0, scope = "mine") => `select itinerary_save(${literal(row)},${revision},'${scope}')`;
+  const save = (row: ReturnType<typeof record> & { recommendations?: unknown }, revision = 0, scope = "mine") => `select itinerary_save(${literal(row)},${revision},'${scope}')`;
   const id = randomUUID(), draftId = randomUUID(), legacy = randomUUID();
   docker(["run", "--rm", "-d", "--network", "none", "--name", name, "-e", "POSTGRES_HOST_AUTH_METHOD=trust", "postgres:17"]);
   try {
@@ -48,6 +48,8 @@ it("enforces community ownership, moderation, feedback, media and account retire
     asAdmin(`insert into itineraries(id,title,slug) values('${legacy}','Legacy','legacy')`);
     const migration = readFileSync("setup/itineraries-community-v2.sql", "utf8");
     sql(migration); sql(migration);
+    const recommendationsMigration = readFileSync("setup/itineraries-recommendations-v3.sql", "utf8");
+    sql(recommendationsMigration); sql(recommendationsMigration);
     expect(asAnon("select itinerary_capabilities()")).toBe("2");
     expect(() => asUser(author, "select * from itinerary_ownership")).toThrow();
     expect(() => asAnon("select * from itinerary_reports")).toThrow();
@@ -154,5 +156,21 @@ it("enforces community ownership, moderation, feedback, media and account retire
     expect(() => asAdmin("delete from itinerary_audit")).toThrow();
     expect(() => asUser(unverified, `select itinerary_retire_prepare('${admin}')`)).toThrow();
     expect(sql(`select count(*) from itineraries where id='${legacy}'`)).toBe("1");
+    const contributor = randomUUID(), recommendationId = randomUUID();
+    sql(`insert into auth.users values('${contributor}','recommendations@example.invalid',now())`);
+    asUser(contributor, "select itinerary_set_name('Guida delle soste')");
+    const suggestion = { category: "food", name: "Trattoria", location: "Borgo", description: "<b>Consiglio personale</b>", map_url: "https://example.com/mappa" };
+    const withRecommendations = { ...record(recommendationId), recommendations: [suggestion, { ...suggestion, category: "experience", name: "Museo" }] };
+    asUser(contributor, save(withRecommendations));
+    expect(JSON.parse(asAnon(`select itinerary_get('${withRecommendations.slug}')`)).recommendations).toEqual(withRecommendations.recommendations);
+    // Legacy clients omit recommendations entirely: retain the existing array.
+    asUser(contributor, save({ ...record(recommendationId), title: "Titolo precedente client" }, 1));
+    expect(JSON.parse(asUser(contributor, `select itinerary_get('${recommendationId}','mine')`)).recommendations).toEqual(withRecommendations.recommendations);
+    const invalid = [null, {}, Array(21).fill(suggestion), [{ ...suggestion, category: "hotel" }], [{ ...suggestion, name: " " }], [{ ...suggestion, name: "x".repeat(161) }], [{ ...suggestion, location: "x".repeat(301) }], [{ ...suggestion, description: "x".repeat(2001) }], [{ ...suggestion, map_url: "javascript:alert(1)" }], [{ ...suggestion, map_url: "https://user:pass@example.com" }]];
+    for (const recommendations of invalid) expect(() => asUser(contributor, save({ ...record(recommendationId), recommendations }, 2))).toThrow();
+    expect(() => asUser(unverified, save(withRecommendations, 2))).toThrow();
+    asAdmin(save({ ...withRecommendations, recommendations: [] }, 2, "admin"));
+    expect(JSON.parse(asAnon(`select itinerary_get('${withRecommendations.slug}')`)).recommendations).toEqual([]);
+
   } finally { docker(["rm", "-f", name]); }
 }, 120000);

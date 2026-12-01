@@ -17,6 +17,9 @@ export const itineraryStopSchema = z.object({
   name: z.string().trim().min(1, "Ogni tappa deve avere un nome.").max(160),
   location: z.string().trim().max(300), description: z.string().trim().max(2000), map_url: https,
 });
+export const itineraryRecommendationCategories = { food: "Dove mangiare", experience: "Esperienza" } as const;
+export const itineraryRecommendationSchema = itineraryStopSchema.extend({ category: z.enum(["food", "experience"]) });
+export type ItineraryRecommendation = z.infer<typeof itineraryRecommendationSchema>;
 export const itineraryInputSchema = z.object({
   id: z.string().uuid(), title: z.string().trim().min(1, "Inserisci il titolo.").max(160),
   slug: z.string().max(160).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Controlla l’indirizzo: usa lettere minuscole, numeri e trattini."),
@@ -26,7 +29,7 @@ export const itineraryInputSchema = z.object({
   image_url: https, map_url: https, cover_path: z.string().max(250).default(""),
   distance_km: z.number().finite().positive().max(100000).nullable(),
   duration_minutes: z.number().int().positive().max(100000).nullable(),
-  stops: z.array(itineraryStopSchema).max(50), published: z.boolean(),
+  stops: z.array(itineraryStopSchema).max(50), recommendations: z.array(itineraryRecommendationSchema).max(20).default([]), published: z.boolean(),
 }).superRefine((row, ctx) => {
   if (!row.published) return;
   for (const key of ["summary", "start", "finish", "map_url"] as const) {
@@ -40,7 +43,7 @@ export type ItineraryInput = z.infer<typeof itineraryInputSchema>;
 export type ItineraryStop = z.infer<typeof itineraryStopSchema>;
 export type Itinerary = ItineraryInput & { revision: number; created_at: string; updated_at: string; source?: "editorial" | "community" | "adopted"; author_name?: string; is_owner?: boolean; community_state?: "normal" | "hidden" | "removed" | "orphan"; rating_average?: number | null; rating_count?: number };
 const itinerarySchema = itineraryInputSchema.and(z.object({ revision: z.number().int().positive(), created_at: z.string(), updated_at: z.string(), source: z.enum(["editorial", "community", "adopted"]).optional(), author_name: z.string().optional(), is_owner: z.boolean().optional(), community_state: z.enum(["normal", "hidden", "removed", "orphan"]).optional(), rating_average: z.number().nullable().optional(), rating_count: z.number().int().nonnegative().optional() })) as z.ZodType<Itinerary>;
-export const emptyItinerary = (): ItineraryInput => ({ id: crypto.randomUUID(), title: "", slug: "", summary: "", content: "", area: "", start: "", finish: "", vehicles: [], image_url: "", map_url: "", distance_km: null, duration_minutes: null, stops: [], published: false });
+export const emptyItinerary = (): ItineraryInput => ({ id: crypto.randomUUID(), title: "", slug: "", summary: "", content: "", area: "", start: "", finish: "", vehicles: [], image_url: "", map_url: "", distance_km: null, duration_minutes: null, stops: [], recommendations: [], published: false });
 // Installed independently on the external instance; keep generated managed types unchanged.
 const table = () => (supabase as SupabaseClient).from("itineraries");
 function failure(error: { code?: string } | null): never {

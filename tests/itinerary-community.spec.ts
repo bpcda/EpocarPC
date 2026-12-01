@@ -89,6 +89,16 @@ test("verified site user chooses a public name and publishes from the personal a
   await page.getByLabel("Partenza", { exact: true }).fill("Piacenza"); await page.getByLabel("Arrivo", { exact: true }).fill("Bobbio");
   await page.getByLabel("Collegamento al percorso sulla mappa").fill("https://maps.google.com/?q=Bobbio");
   await page.getByLabel("Carica copertina").setInputFiles({ name: "cover.png", mimeType: "image/png", buffer: png });
+  await page.getByRole("button", { name: "Aggiungi consiglio" }).click();
+  await page.getByLabel("Nome consiglio 1 *", { exact: true }).fill("Trattoria del borgo");
+  await page.getByLabel("Descrizione consiglio 1", { exact: true }).fill("<b>Consiglio personale</b>");
+  await page.getByLabel("Mappa consiglio 1", { exact: true }).fill("https://example.com/trattoria");
+  await page.getByRole("button", { name: "Aggiungi consiglio" }).click();
+  await page.getByLabel("Categoria consiglio 2").selectOption("experience");
+  await page.getByLabel("Nome consiglio 2 *", { exact: true }).fill("Museo della valle");
+  await page.getByRole("button", { name: "Sposta su consiglio 2" }).click();
+  await expect(page.getByLabel("Nome consiglio 1 *", { exact: true })).toHaveValue("Museo della valle");
+  await screenshot(page, `recommendation-editor-${info.project.name}`);
   await page.getByLabel("Visibilità").selectOption("published");
   await page.getByRole("button", { name: "Salva e pubblica" }).click();
   await expect(page).toHaveURL(/\/account\?tab=itinerari$/);
@@ -99,6 +109,10 @@ test("verified site user chooses a public name and publishes from the personal a
   await expect(page.getByText(/Questo è un tuo itinerario/)).toBeVisible();
   await expect.poll(() => state.signed).toBeGreaterThan(0);
   await expect(page.getByRole("img", { name: "Giro personale di prova" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Dove mangiare ed esperienze" }).getByRole("heading", { level: 3 })).toHaveText(["Museo della valle", "Trattoria del borgo"]);
+  await expect(page.getByText("<b>Consiglio personale</b>", { exact: true })).toBeVisible();
+  await screenshot(page, `recommendation-detail-${info.project.name}`);
+
 });
 test("a verified reader rates and sends a private report without automatic hiding", async ({ page }, info) => {
   const state = await backend(page, "voter");
