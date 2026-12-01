@@ -9,6 +9,16 @@ Il progetto esterno EPOCAR ha riferimento `cgbaunizlqqhctiiogok`. Il riferimento
 5. Distribuire il frontend su Vercel con i binding pubblici Supabase del progetto EPOCAR. In una prova controllata verificare login e ritorno al modulo, una ricevuta nella casella di test, una conferma, uno spostamento e un annullamento. Il flusso maltempo chiude la serata e marca tutte le richieste coinvolte: provarlo su una serata di staging.
 6. In Amministrazione → Shooting impostare luogo, testi approvati e versione, poi aprire la raccolta. Verificare le autorizzazioni individuali dei soggetti riconoscibili al momento delle foto. Nessuna foto viene pubblicata dal modulo.
 
+## Prenotazioni manuali dalla dashboard
+
+Applicare `setup/shooting-manual.sql` sul progetto esterno dopo `shooting-slots.sql` e `shooting-photos.sql`, poi distribuire il frontend. Non occorre aggiornare le Edge Function. La migrazione conserva tutte le richieste online e i relativi permessi di lettura.
+
+In **Shooting → Richieste** oppure **Agenda**, scegliere la serata e aprire **Aggiungi prenotazione manuale**. Inserire nome, cognome, telefono, tipo/marca/modello del veicolo e slot concordato; targa e note sono facoltative. Ogni inserimento riserva un posto per un veicolo, anche a raccolta online chiusa. Le serate annullate e gli slot completi sono bloccati sul server con lo stesso lock degli appuntamenti online. Un retry identico restituisce la prenotazione esistente.
+
+Le prenotazioni sono identificate come manuali, senza creare o impersonare account, senza salvare veicoli nel garage e senza registrare accettazioni dei documenti o autorizzazioni alle immagini. Nominativo e telefono restano riservati all’agenda amministratore. Il foglio fotografo indica il nominativo e la necessità di verificare i consensi; la pubblicazione in gallery resta esclusa. Le foto di questi partecipanti vanno consegnate direttamente, perché non hanno un’area personale.
+
+Spostamenti e annullamenti usano i controlli esistenti, liberano i posti e aggiornano la coda Google Calendar. L’operatore deve comunicare direttamente conferme, cambi di orario e annullamenti, anche per maltempo: non partono email automatiche per queste prenotazioni. Ogni cambiamento registra l’operatore. Prima della messa in produzione verificare creazione, ultimo posto conteso con un appuntamento online, spostamento, annullamento e sincronizzazione Google su staging.
+
 ## Operatività email
 
 Ogni modifica crea il lavoro email nella transazione della richiesta. Il frontend avvia l'invio dopo il salvataggio. Un'interruzione del browser o l'assenza della chiave lascia l'invio recuperabile dall'admin tramite “Elabora email in coda per questa serata”. Il pulsante tenta gli stati pendente/fallito. Gli stati incerti o rimasti in invio dopo un'interruzione richiedono riconciliazione con i log transazionali Brevo prima di autorizzare un nuovo tentativo. L'accettazione API del provider e la consegna nella casella sono esiti distinti.

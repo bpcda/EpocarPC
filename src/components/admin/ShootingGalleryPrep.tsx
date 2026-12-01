@@ -241,6 +241,7 @@ export default function ShootingGalleryPrep(
                 <label key={r.id} className="block py-1">
                   <input
                     type="checkbox"
+                    disabled={r.manual}
                     checked={recipients.includes(r.id)}
                     onChange={(e) =>
                       setRecipients(
@@ -249,7 +250,7 @@ export default function ShootingGalleryPrep(
                         ),
                       )}
                   />{" "}
-                  {label(r)} · {r.email} ·{" "}
+                  {label(r)} · {r.manual ? "Prenotazione manuale: consegnare direttamente al partecipante" : r.email} ·{" "}
                   {r.image_permission ? "Ritratto autorizzato" : "Ritratto non autorizzato"} ·{" "}
                   {album.data?.permissions?.[r.id] ? "Gallery consentita" : "Solo privato"}
                 </label>

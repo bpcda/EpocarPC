@@ -34,6 +34,7 @@ export default function ShootingFieldSheet() {
             {vehicles.map(vehicle => <div key={vehicle.id} className="space-y-2 py-3 print:break-inside-avoid">
               <h3 className="font-semibold">{vehicle.brand} {vehicle.model}</h3>
               <p className="text-sm">Richiesta {vehicle.id}</p>
+              {vehicle.manual && <p>Prenotazione manuale · {vehicle.first_name} {vehicle.last_name} · Consensi da verificare sul posto.</p>}
               <p>{vehicle.image_permission ? "Richiedente: verificare gli usi consentiti dalla sua autorizzazione." : "Richiedente: uso promozionale del ritratto non autorizzato."}</p>
               <p>Codici scatti / gruppo ___________________________________</p>
               <p>Rif. liberatorie e versione / usi ammessi _____________________</p>

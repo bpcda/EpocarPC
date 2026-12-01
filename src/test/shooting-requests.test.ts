@@ -1,5 +1,6 @@
 // @vitest-environment node
-import { execFileSync } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
+import { promisify } from "node:util";
 import { readFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
@@ -168,6 +169,61 @@ it("stores one private pending request and one receipt per accepted submission",
     expect(sql(`select slot_id is null from shooting_calendar_events where id='${event}'`)).toBe("t");
     expect(sql("select string_agg(kind,',' order by revision) from shooting_messages")).toBe("receipt,confirmed,moved,rain");
     expect(sql("select count(*) from shooting_messages where delivery_state='pending'")).toBe("1");
+    const manualMigration = readFileSync("setup/shooting-manual.sql", "utf8");
+    sql(manualMigration); sql(manualMigration);
+    admin("select shooting_configure('2026-12-17',false,'Piazza Test','v1','Privacy','Immagini')");
+    const manualSlot = sql("select id from shooting_slots where day='2026-12-17' order by starts limit 1");
+    const manualMove = sql("select id from shooting_slots where day='2026-12-17' order by starts offset 1 limit 1");
+    const manualKey = randomUUID();
+    const manual = (retry=manualKey, target=manualSlot) => `select shooting_create_manual('${retry}','${target}','Mario','Rossi','3331234567','auto','Fiat','500','','Contatto telefonico')`;
+    expect(() => asUser(actor, manual())).toThrow();
+    expect(() => sql(`set role anon; ${manual()}`)).toThrow();
+    expect(() => admin(manual().replace("'Mario'", "''"))).toThrow();
+    expect(() => admin(manual().replace("'3331234567'", "null"))).toThrow();
+    expect(() => admin(manual().replace("'Fiat'", "null"))).toThrow();
+    expect(() => admin(manual(randomUUID(),slot))).toThrow(); // Cancelled evening.
+    const manualId = admin(manual());
+    expect(admin(manual())).toBe(manualId);
+    expect(() => admin(manual().replace("'Mario'", "'Luigi'"))).toThrow();
+    expect(() => admin(manual(randomUUID()))).toThrow();
+    expect(sql("select count(*) from shooting_requests where actor is null")).toBe("1");
+    expect(sql(`select actor is null,plate is null,state,revision,image_permission,gallery_permission,manual_created_by from shooting_requests where id='${manualId}'`))
+      .toBe(`t|t|confirmed|1|f|f|${other}`);
+    expect(sql("select count(*) from auth.users")).toBe("2");
+    expect(sql(`select count(*) from shooting_receipt_queue where request_id='${manualId}'`)).toBe("0");
+    expect(sql(`select kind,delivery_state,operator_id from shooting_messages where request_id='${manualId}'`))
+      .toBe(`confirmed|not_required|${other}`);
+    expect(admin(`select shooting_agenda()->'requests' @> '[{"id":"${manualId}","first_name":"Mario","last_name":"Rossi","phone":"3331234567","manual":true}]'`)).toBe("t");
+    expect(asUser(actor, `select count(id) from shooting_requests where id='${manualId}'`)).toBe("0");
+    expect(() => asUser(actor, "select manual_phone from shooting_requests")).toThrow();
+    expect(() => asUser(other, "select manual_phone from shooting_requests")).toThrow();
+    expect(() => admin(`select shooting_capacity('${manualSlot}',0)`)).toThrow();
+    expect(() => admin("select shooting_generate_slots('2026-12-17','19:00','20:00',3,15)")).toThrow();
+    expect(sql(`select count(*) from shooting_calendar_events where slot_id='${manualSlot}'`)).toBe("1");
+    admin(`select shooting_schedule('${manualId}',1,'${manualMove}')`);
+    expect(sql(`select slot_id from shooting_requests where id='${manualId}'`)).toBe(manualMove);
+    // Both paths race for the same final place using the same transaction lock.
+    const online = sql(`insert into shooting_requests(actor,retry_key,fingerprint,day,kind,brand,model,plate,notes,email,policy_version,privacy_text,image_text,image_permission)
+      values('${actor}',gen_random_uuid(),'race','2026-12-17','auto','Test','Online','RACE','','one@example.invalid','v1','Privacy','Immagini',false) returning id`);
+    const raceSql = (query:string) => promisify(execFile)("docker",["exec",name,"psql","-U","postgres","-v","ON_ERROR_STOP=1","-qAt","-c",`set role authenticated; set test.uid='${other}'; ${query}`]);
+    const contenders = await Promise.allSettled([
+      raceSql(manual(randomUUID())),
+      raceSql(`select shooting_schedule('${online}',0,'${manualSlot}')`),
+    ]);
+    expect(contenders.filter(result=>result.status==='fulfilled')).toHaveLength(1);
+    expect(sql(`select count(*) from shooting_requests where slot_id='${manualSlot}'`)).toBe("1");
+    expect(sql("select count(*) from shooting_requests where actor is null and state='pending'")).toBe("0");
+    admin(`select shooting_schedule('${manualId}',2,null)`);
+    expect(sql(`select count(*) from shooting_requests where slot_id='${manualMove}'`)).toBe("0");
+    const rainManual = admin(manual(randomUUID(),manualMove));
+    admin("select shooting_rain('2026-12-17')");
+    expect(sql(`select state,slot_id is null from shooting_requests where id='${rainManual}'`)).toBe("cancelled|t");
+    expect(sql("select count(*) from shooting_messages m join shooting_requests r on r.id=m.request_id where r.actor is null and m.delivery_state<>'not_required'")).toBe("0");
+    expect(sql(`begin; update shooting_evenings set accepting=true,meeting_place='Piazza Test' where day=greatest(current_date,date '2026-12-17')+10;
+      set local role authenticated; set local test.uid='${actor}';
+      ${submit(randomUUID()).replace("'AB-123'", "'AFTERMANUAL'")}; reset role;
+      select actor is not null and manual_created_by is null from shooting_requests where plate='AFTERMANUAL';
+      rollback;`).split("\n").slice(-1)[0]).toBe("t");
   } finally {
     docker(["rm", "-f", name]);
   }

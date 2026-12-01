@@ -6,6 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import ShootingSlotGenerator, { slotLabel } from "./ShootingSlotGenerator";
 import { policyWithFile, PolicyDownload, splitPolicy } from "@/components/shooting/PolicyPdf";
 import ShootingGalleryPrep from "./ShootingGalleryPrep";
+import ShootingManualBooking from "./ShootingManualBooking";
 import { calendarDraft } from "@/lib/shooting-calendar";
 import { Button } from "@/components/ui/button";
 
@@ -65,16 +66,23 @@ export default function ShootingAgenda({owner}:{owner:string}) {
       if (result.error?.code === "PGRST202" && name === "shooting_generate_slots") {
         throw new Error("Per generare gli slot serve l’aggiornamento del database Supabase.");
       }
+      if (result.error?.code === "PGRST202" && name === "shooting_create_manual") {
+        throw new Error("Per le prenotazioni manuali serve l’aggiornamento del database Supabase.");
+      }
+      if (result.error?.message === "slot_full") throw new Error("Lo slot è al completo. Aggiorna l’agenda e scegli un altro orario.");
+      if (result.error?.message === "retry_conflict") throw new Error("Il tentativo precedente aveva dati diversi. Controlla l’agenda prima di inserire una nuova prenotazione.");
       if (result.error) throw new Error("Verifica disponibilità, versione e dati della serata.");
-      if (calendar.data !== null && (name === "shooting_schedule" || name === "shooting_rain")) sync.mutate();
+      if (calendar.data !== null && ["shooting_schedule","shooting_rain","shooting_create_manual"].includes(name)) sync.mutate();
       const deliveries = await sendMessages(notifyIds);
       setMessage(deliveries ? "Salvato. Controlla le email rimaste in coda." : "Modifica salvata.");
-    } catch (error) { setMessage(error instanceof Error ? error.message : "Operazione non riuscita."); }
+      return true;
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Operazione non riuscita."); return false; }
     finally { await query.refetch(); setBusy(false); }
   }
   async function sendMessages(ids:string[]) {
     let failed = false;
     for (const id of ids) {
+      if (data?.requests.some(r=>r.id===id && r.manual)) continue;
       try { const result = await db.functions.invoke("shooting-receipt",{body:{id}}); if (result.error) failed=true; }
       catch { failed=true; }
     }
@@ -113,6 +121,9 @@ export default function ShootingAgenda({owner}:{owner:string}) {
     <div role="group" aria-label="Gestione shooting" className="grid grid-cols-2 gap-1 bg-secondary p-1 md:grid-cols-4">
       {["Richieste","Agenda","Documenti e serata","Gallery"].map(name=><Button key={name} type="button" aria-label={"Shooting · "+name} variant={panel===name?"default":"ghost"} aria-pressed={panel===name} onClick={()=>{setPanel(name);setPlate(null);setMessage("");}}>{name}</Button>)}
     </div>
+    {["Richieste","Agenda"].includes(panel) && evening && !evening.cancelled && <ShootingManualBooking
+      key={day} slots={daySlots} occupied={id=>data.requests.filter(r=>r.slot_id===id && r.state==="confirmed").length}
+      save={args=>action("shooting_create_manual",args)} />}
     {panel==="Gallery" && <ShootingGalleryPrep key={day} day={day} rows={rows} slots={daySlots} owner={owner} />}
     {panel==="Documenti e serata" && evening && <section className="border bg-card p-5"><h3 className="font-headline text-2xl">Impostazioni della serata</h3><form key={day+evening.policy_version} className="space-y-4 py-3" onSubmit={settings}>
       <label className="block">Punto di ritrovo<input className={control} name="place" defaultValue={evening.meeting_place}/></label>
@@ -161,19 +172,21 @@ export default function ShootingAgenda({owner}:{owner:string}) {
     {!visible.length && <p className="border border-dashed p-6 text-center">Nessuna richiesta con questi filtri.</p>}
     {visible.map(r=><article className="space-y-3 border-l-4 border-primary bg-card p-5 shadow-sm" key={r.id}>
       <h4 className="font-semibold">{r.brand} {r.model} · {states[r.state]}</h4>
-      <p>{r.first_name} {r.last_name} · {r.email}</p><p>Preferenza: {r.preferred?.slice(0,5) ?? "Indifferente"} · {r.day}</p>
-      {r.notes && <p>{r.notes}</p>}<p>Uso immagini personale: {r.image_permission?"autorizzato nei limiti indicati":"non autorizzato"}</p>
-      <details className="border-y py-2"><summary className="cursor-pointer text-sm">Dati per l’accesso</summary><Button variant="outline" onClick={async()=>{if(plate?.id===r.id){setPlate(null);return;} const result=await db.rpc("shooting_plate",{p_id:r.id});if(result.error)setMessage("Targa non disponibile.");else setPlate({id:r.id,value:result.data});}}>{plate?.id===r.id ? plate.value+" · Nascondi" : "Mostra targa per accesso"}</Button></details>
+      <p>{r.first_name} {r.last_name} · {r.manual ? r.phone : r.email}</p>
+      {r.manual && <p className="text-sm font-semibold">Prenotazione manuale · Contattare direttamente il partecipante per conferme e variazioni.</p>}
+      <p>Preferenza: {r.preferred?.slice(0,5) ?? "Indifferente"} · {r.day}</p>
+      {r.notes && <p>{r.notes}</p>}<p>{r.manual ? "Consensi da raccogliere separatamente." : `Uso immagini personale: ${r.image_permission?"autorizzato nei limiti indicati":"non autorizzato"}`}</p>
+      <details className="border-y py-2"><summary className="cursor-pointer text-sm">Dati per l’accesso</summary><Button variant="outline" onClick={async()=>{if(plate?.id===r.id){setPlate(null);return;} const result=await db.rpc("shooting_plate",{p_id:r.id});if(result.error)setMessage("Targa non disponibile.");else setPlate({id:r.id,value:result.data ?? "Non indicata"});}}>{plate?.id===r.id ? plate.value+" · Nascondi" : "Mostra targa per accesso"}</Button></details>
       {r.appointment && <p>{r.appointment}</p>}
       {r.state!=="cancelled" && <form key={r.revision} className="space-y-2" onSubmit={e=>{e.preventDefault();void action("shooting_schedule",{p_id:r.id,p_revision:r.revision,p_slot:new FormData(e.currentTarget).get("slot")},[r.id]);}}>
         <label>Assegna appuntamento<select className={control} name="slot" required defaultValue={r.slot_id??""}><option value="">Scegli lo slot concordato</option>{data.slots.filter(s=>s.capacity>0&&!data.evenings.find(e=>e.day===s.day)?.cancelled).map(s=><option key={s.id} value={s.id}>{s.day} · {slotLabel(s)}</option>)}</select></label>
         <Button>{r.slot_id?"Modifica appuntamento":"Conferma appuntamento"}</Button>{" "}
-        <Button variant="outline" type="button" onClick={()=>{if(window.confirm("Annullare questa richiesta e avvisare il partecipante?"))void action("shooting_schedule",{p_id:r.id,p_revision:r.revision,p_slot:null},[r.id]);}}>Annulla richiesta</Button>
+        <Button variant="outline" type="button" onClick={()=>{if(window.confirm(r.manual ? "Annullare questa prenotazione? Ricorda di avvisare direttamente il partecipante." : "Annullare questa richiesta e avvisare il partecipante?"))void action("shooting_schedule",{p_id:r.id,p_revision:r.revision,p_slot:null},[r.id]);}}>Annulla richiesta</Button>
       </form>}
-      <p>Email: {mailStates[r.delivery_state]??"Da verificare"}</p>
+      <p>{r.manual ? "Email automatica non prevista." : `Email: ${mailStates[r.delivery_state]??"Da verificare"}`}</p>
     </article>)}
     <Button variant="outline" onClick={async()=>{setBusy(true);try { const failed=await sendMessages(rows.filter(r=>["pending","failed"].includes(r.delivery_state)).map(r=>r.id));setMessage(failed?"Controlla configurazione e invii falliti.":"Coda elaborata."); } finally {await query.refetch();setBusy(false);} }}>Elabora email in coda per questa serata</Button></section>}
-    {panel==="Documenti e serata" && <Button disabled={evening?.cancelled} variant="destructive" onClick={()=>{const ids=rows.filter(r=>r.state!=="cancelled").map(r=>r.id);if(window.confirm("Annullare la serata "+day+" e avvisare "+ids.length+" partecipanti?"))void action("shooting_rain",{p_day:day},ids);}}>Annulla serata per maltempo</Button>}
+    {panel==="Documenti e serata" && <Button disabled={evening?.cancelled} variant="destructive" onClick={()=>{const ids=rows.filter(r=>r.state!=="cancelled").map(r=>r.id);if(window.confirm("Annullare la serata "+day+" e avvisare "+ids.length+" partecipanti? Per le prenotazioni manuali ricorda di contattarli direttamente."))void action("shooting_rain",{p_day:day},ids);}}>Annulla serata per maltempo</Button>}
     {message && <p role="status">{message}</p>}
     {syncMessage && <p role="status">{syncMessage}</p>}
   </fieldset>;
