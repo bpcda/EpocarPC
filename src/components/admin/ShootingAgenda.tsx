@@ -6,6 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import ShootingSlotGenerator, { slotLabel } from "./ShootingSlotGenerator";
 import { policyWithFile, PolicyDownload, splitPolicy } from "@/components/shooting/PolicyPdf";
 import ShootingGalleryPrep from "./ShootingGalleryPrep";
+import ShootingExport from "./ShootingExport";
 import ShootingManualBooking from "./ShootingManualBooking";
 import { calendarDraft } from "@/lib/shooting-calendar";
 import { Button } from "@/components/ui/button";
@@ -118,6 +119,7 @@ export default function ShootingAgenda({owner}:{owner:string}) {
       <p className="text-sm">{evening?.cancelled ? "Serata annullata" : evening?.accepting ? "Raccolta aperta" : "Raccolta chiusa"} · {rows.filter(r=>r.state==="pending").length} in attesa</p>
       {evening && !evening.cancelled && <Button variant="outline" asChild><a href={`/admin/shooting/${day}/foglio-fotografo`}>Foglio per il fotografo</a></Button>}
     </div>
+    <ShootingExport day={day} />
     <div role="group" aria-label="Gestione shooting" className="grid grid-cols-2 gap-1 bg-secondary p-1 md:grid-cols-4">
       {["Richieste","Agenda","Documenti e serata","Gallery"].map(name=><Button key={name} type="button" aria-label={"Shooting · "+name} variant={panel===name?"default":"ghost"} aria-pressed={panel===name} onClick={()=>{setPanel(name);setPlate(null);setMessage("");}}>{name}</Button>)}
     </div>

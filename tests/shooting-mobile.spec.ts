@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { mkdir,readFile } from "node:fs/promises";
 
 function syntheticSession() {
   const id = "10000000-0000-4000-8000-000000000001";
@@ -208,4 +209,37 @@ test("il foglio stampa solo veicoli confermati della serata e la scelta immagini
   const download = page.waitForEvent("download");
   await page.getByRole("link",{name:"Scarica foto"}).click();
   expect((await download).suggestedFilename()).toMatch(/^epocar-2026-12-03-/);
+});
+
+for(const width of [393,1440]) test(`shooting export · PDF ed Excel · ${width}px`,async({page})=>{
+ await page.setViewportSize({width,height:900});
+ const session=syntheticSession();
+ await page.addInitScript(value=>localStorage.setItem("sb-shooting-auth-token",JSON.stringify(value)),session);
+ const slotA="20000000-0000-4000-8000-000000000001",slotB="20000000-0000-4000-8000-000000000002";
+ const row=(n:number,extra={})=>({id:"30000000-0000-4000-8000-"+String(n).padStart(12,"0"),day:"2026-12-03",assigned_day:"2026-12-03",slot_id:slotA,state:"confirmed",kind:"auto",brand:"Fiat",model:"500",first_name:"Mario",last_name:"Demo",email:"synthetic@example.invalid",phone:"",revision:0,delivery_state:"sent",notes:"",preferred:null,appointment:"Appuntamento sintetico",image_permission:false,...extra});
+ const requests=[row(1),row(2,{manual:true,day:"2026-12-17",assigned_day:"2026-12-17",slot_id:slotB,first_name:"Anna",model:"Panda"}),row(3,{state:"pending",slot_id:null,assigned_day:null})];
+ const plateReads:string[]=[];let agendaReads=0;
+ await page.route("https://shooting.invalid/**",async route=>{
+  const path=new URL(route.request().url()).pathname;let json:unknown=[];
+  if(path==="/auth/v1/user")json=session.user;
+  if(path==="/rest/v1/user_roles")json=[{role:"admin"}];
+  if(path.endsWith("/shooting_calendar_status"))json=0;
+  if(path.endsWith("/shooting_agenda")){agendaReads++;json={evenings:[{day:"2026-12-03",meeting_place:"Piazza Test",policy_version:"v1",privacy_text:"",image_text:""},{day:"2026-12-17",meeting_place:"Piazza Test",policy_version:"v1",privacy_text:"",image_text:""}],slots:[{id:slotA,day:"2026-12-03",starts:"18:30:00",duration_minutes:20,capacity:4},{id:slotB,day:"2026-12-17",starts:"19:00:00",duration_minutes:15,capacity:4}],requests};}
+  if(path.endsWith("/shooting_plate")){const id=route.request().postDataJSON().p_id;expect(requests.some(r=>r.id===id)).toBe(true);plateReads.push(id);json="AB123CD";}
+  await route.fulfill({json});
+ });
+ await page.goto("/admin?tab=shooting");
+ await expect(page.getByRole("button",{name:"Esporta Excel",exact:true})).toBeVisible();
+ const excelEvent=page.waitForEvent("download");await page.getByRole("button",{name:"Esporta Excel",exact:true}).click();
+ const excel=await excelEvent;expect(excel.suggestedFilename()).toBe("Epocar_Shooting_tutte-le-serate_tutti.xlsx");
+ expect((await readFile((await excel.path())!)).subarray(0,2).toString()).toBe("PK");
+ expect(plateReads).toHaveLength(3);
+ await page.getByLabel("Serate da esportare").selectOption("day");await page.getByLabel("Stato da esportare").selectOption("confirmed");
+ const pdfEvent=page.waitForEvent("download");await page.getByRole("button",{name:"Esporta PDF",exact:true}).click();
+ const pdf=await pdfEvent;expect(pdf.suggestedFilename()).toBe("Epocar_Shooting_2026-12-03_confirmed.pdf");
+ expect((await readFile((await pdf.path())!)).subarray(0,4).toString()).toBe("%PDF");
+ expect(plateReads).toHaveLength(4);expect(plateReads[3]).toBe(requests[0].id);expect(agendaReads).toBeGreaterThanOrEqual(3);
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
+ await mkdir("work/shooting-export-preview",{recursive:true});
+ await page.getByRole("group",{name:"Esporta prenotazioni shooting",exact:true}).screenshot({path:`work/shooting-export-preview/controls-${width}.png`});
 });
