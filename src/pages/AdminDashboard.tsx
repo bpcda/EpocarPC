@@ -28,7 +28,7 @@ type Article = Pick<Tables<"articles">, "id" | "title" | "published" | "created_
 const sections = [
   { value: "events", label: "Eventi", description: "Prepara gli incontri e ritrova gli appuntamenti pubblicati.", icon: CalendarDays },
   { value: "articles", label: "News", description: "Le notizie online, le bozze e le prossime uscite.", icon: Newspaper },
-  { value: "itinerari", label: "Itinerari", description: "Percorsi, tappe e idee per le uscite, curati dalla redazione.", icon: CalendarDays, adminOnly: true },
+  { value: "itinerari", label: "Itinerari", description: "Percorsi editoriali e della community, segnalazioni e revisione.", icon: CalendarDays, adminOnly: true },
   { value: "convenzioni", label: "Convenzioni", description: "Gestisci i vantaggi riservati ai soci e le condizioni per usufruirne.", icon: Handshake, adminOnly: true },
   { value: "gallery", label: "Gallery", description: "Le immagini che raccontano la community.", icon: Images },
   { value: "registrations", label: "Iscrizioni eventi", description: "Partecipanti e prenotazioni, raccolti per evento.", icon: ClipboardList },

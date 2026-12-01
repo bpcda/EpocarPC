@@ -1,3 +1,4 @@
+import MyItineraries from "@/components/itineraries/MyItineraries";
 import { useState, useEffect, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
@@ -233,7 +234,7 @@ export default function Account() {
           </header>
           <Tabs value={accountSections.find(section=>section.value===tabParam)?.value ?? "profile"}
             onValueChange={tab=>setSearchParams(params=>{params.set("tab", tab); return params;})} className="w-full">
-            <TabsList aria-label="Sezioni personali" className="grid h-auto grid-cols-2 gap-1 bg-primary-foreground/10 p-1 sm:grid-cols-4">
+            <TabsList aria-label="Sezioni personali" className="grid h-auto grid-cols-2 gap-1 bg-primary-foreground/10 p-1 sm:grid-cols-3 lg:grid-cols-5">
               {accountSections.map(({value,label,icon:Icon})=><TabsTrigger key={value} value={value}
                 className="min-h-12 gap-2 font-headline tracking-wide text-primary-foreground data-[state=active]:bg-primary-foreground data-[state=active]:text-foreground">
                 <Icon size={18} aria-hidden="true" />{label}
@@ -241,7 +242,8 @@ export default function Account() {
             </TabsList>
 
             <TabsContent value="foto" className="mt-8">{user && <MyPhotos key={user.id} owner={user.id} />}</TabsContent>
-            <TabsContent value="socio" className="mt-8">{user && <MemberArea userId={user.id} />}</TabsContent>
+            <TabsContent value="itinerari" className="mt-8">{user && <MyItineraries owner={user.id} />}</TabsContent>
+          <TabsContent value="socio" className="mt-8">{user && <MemberArea userId={user.id} />}</TabsContent>
 
             <TabsContent value="profile" className="mt-8">
               <div className="grid grid-cols-1 md:grid-cols-[auto_1fr] gap-8">

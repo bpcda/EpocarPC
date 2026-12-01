@@ -1,3 +1,4 @@
+import ItineraryEditor from "./components/itineraries/ItineraryEditor";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { Toaster as Sonner } from "@/components/ui/sonner";
@@ -73,6 +74,7 @@ const App = () => (
           <Route path="/tessera-digitale" element={<TesseraDigitale />} />
           <Route path="/itinerari" element={<Itinerari />} />
           <Route path="/itinerari/:slug" element={<ItineraryDetail />} />
+          <Route path="/account/itinerari/:id" element={<UserProtectedRoute><ItineraryEditor community /></UserProtectedRoute>} />
           <Route path="/admin/itinerari/:id" element={<ProtectedRoute adminOnly><AdminItineraryEditor /></ProtectedRoute>} />
           <Route path="/verifica-tessera" element={<VerificaTessera />} />
           <Route path="/gestione-tessere" element={<UserProtectedRoute><GestioneTessere /></UserProtectedRoute>} />

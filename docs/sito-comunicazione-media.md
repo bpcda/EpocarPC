@@ -23,7 +23,7 @@ Per il post di lancio concentriamoci su account, garage ed eventi. Prima di usar
 ## Funzioni disponibili e progetti futuri
 
 - **Tessera nel Wallet:** disponibile ai soci quando predisposta dall’associazione; i pulsanti Apple/Google compaiono nell’Area socio. Emissione e aggiornamenti non sono automatici. La pagina informativa è [/tessera-digitale](https://epocarpc.com/tessera-digitale).
-- **Itinerari:** catalogo pubblico con schede, tappe e apertura della mappa esterna, curato dagli amministratori. I percorsi compaiono solo quando pubblicati; non è un navigatore né una funzione social. La pagina è [/itinerari](https://epocarpc.com/itinerari).
+- **Itinerari:** catalogo pubblico con schede, tappe e apertura della mappa esterna. Gli utenti con email verificata possono pubblicare i propri percorsi, con firma scelta, voti e consigli pubblici. Gli amministratori gestiscono segnalazioni e moderazione. I percorsi compaiono solo quando pubblicati; non è un navigatore né una funzione social. La pagina è [/itinerari](https://epocarpc.com/itinerari).
 - **Convenzioni:** pagina dei vantaggi per i soci, con condizioni gestite dalla dashboard; annunciare solo gli accordi effettivamente pubblicati.
 - **Social interno:** resta un progetto rimandato, senza data di lancio. La pagina [/community/social](https://epocarpc.com/community/social) è un’anteprima informativa. Moderazione e partecipazione sono ancora da definire.
 

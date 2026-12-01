@@ -16,6 +16,7 @@ test("public catalog, detail and available Wallet", async ({ page }, info) => {
   const errors: string[] = []; page.on("pageerror", error => errors.push(error.message));
   await page.route("https://itineraries.invalid/**", async route => {
     const url = new URL(route.request().url());
+    if (url.pathname.startsWith("/rest/v1/rpc/")) return route.fulfill({ status: 404, json: { code: "PGRST202", message: "Legacy read-only fixture" } });
     if (url.pathname === "/rest/v1/itineraries") {
       expect(url.searchParams.get("published")).toBe("eq.true");
       return route.fulfill({ json: [published], headers: { "content-range": "0-0/1", "access-control-expose-headers": "content-range" } });
@@ -49,6 +50,15 @@ test("admin draft, publication and withdrawal through real routes", async ({ pag
     const request = route.request(), url = new URL(request.url());
     if (url.pathname === "/auth/v1/user") return route.fulfill({ json: auth.user });
     if (url.pathname === "/rest/v1/user_roles") return route.fulfill({ json: [{ role: "admin" }] });
+    if (url.pathname === "/rest/v1/rpc/itinerary_capabilities") return route.fulfill({ json: 2 });
+    if (url.pathname === "/rest/v1/rpc/itinerary_list") { const visible = created && (request.postDataJSON()._scope !== "public" || created.published); return route.fulfill({ json: { rows: visible ? [created] : [], count: visible ? 1 : 0 } }); }
+    if (url.pathname === "/rest/v1/rpc/itinerary_get") return route.fulfill({ json: request.postDataJSON()._scope === "public" && !created?.published ? null : created });
+    if (url.pathname === "/rest/v1/rpc/itinerary_save") {
+      const body = request.postDataJSON(); expect(body._scope).toBe("admin");
+      if (created) expect(body._revision).toBe(created.revision);
+      created = { ...body._data, revision: Number(created?.revision ?? 0) + 1, created_at: published.created_at, updated_at: published.updated_at };
+      return route.fulfill({ json: created });
+    }
     if (url.pathname !== "/rest/v1/itineraries") return route.fulfill({ json: [] });
     if (request.method() === "POST") {
       created = { ...request.postDataJSON(), revision: 1, created_at: published.created_at, updated_at: published.updated_at };

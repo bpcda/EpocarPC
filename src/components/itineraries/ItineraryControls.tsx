@@ -9,7 +9,8 @@ export function ItineraryControls({ filters, change, admin = false }: { filters:
     <label className="block text-sm">Mezzo<select className="block w-full min-h-11 border border-input bg-background px-3" value={filters.vehicle ?? ""} onChange={e => set({ vehicle: e.target.value })}>
       <option value="">Tutti i mezzi</option>{Object.entries(itineraryVehicles).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
     </select></label>
-    {admin && <label className="block text-sm">Stato<select className="block w-full min-h-11 border border-input bg-background px-3" value={filters.status ?? ""} onChange={e => set({ status: e.target.value })}><option value="">Tutti gli stati</option><option value="draft">Bozze</option><option value="published">Pubblicati</option></select></label>}
+    <label className="block text-sm">Provenienza<select className="block w-full min-h-11 border border-input bg-background px-3" value={filters.source ?? ""} onChange={e => set({ source: e.target.value })}><option value="">Redazione e community</option><option value="editorial">Redazione</option><option value="community">Community</option></select></label>
+    {admin && <label className="block text-sm">Stato<select className="block w-full min-h-11 border border-input bg-background px-3" value={filters.status ?? ""} onChange={e => set({ status: e.target.value })}><option value="">Tutti gli stati</option><option value="draft">Bozze</option><option value="published">Pubblicati</option><option value="hidden">Nascosti</option><option value="orphan">Da adottare</option><option value="removed">Rimossi</option></select></label>}
   </div>;
 }
 export function ItineraryPagination({ page, count, change, busy }: { page: number; count: number; change: (page: number) => void; busy: boolean }) {

@@ -73,7 +73,7 @@ it("preserves editor fields and stable address when a concurrent save fails", as
   fireEvent.click(screen.getByRole("button", { name: "Salva e pubblica" }));
   await screen.findByRole("alert");
   expect(title).toHaveValue("Titolo rivisto"); expect(screen.getByRole("button", { name: "Salva e pubblica" })).toBeEnabled();
-  expect(saveItinerary).toHaveBeenCalledWith(expect.objectContaining({ id: saved.id, title: "Titolo rivisto", slug: "giro-dei-borghi" }), 1);
+  expect(saveItinerary).toHaveBeenCalledWith(expect.objectContaining({ id: saved.id, title: "Titolo rivisto", slug: "giro-dei-borghi" }), 1, "admin");
 });
 
 it("reorders stops, saves a draft and returns to the itinerary dashboard", async () => {
@@ -87,6 +87,6 @@ it("reorders stops, saves a draft and returns to the itinerary dashboard", async
   fireEvent.click(screen.getByRole("button", { name: "Sposta su tappa 2" }));
   expect(screen.getByLabelText("Nome tappa 1")).toHaveValue("Seconda");
   fireEvent.click(screen.getByRole("button", { name: "Salva bozza" }));
-  await waitFor(() => expect(saveItinerary).toHaveBeenCalledWith(expect.objectContaining({ title: "Nuovo giro", slug: "nuovo-giro", published: false, stops: [expect.objectContaining({ name: "Seconda" }), expect.objectContaining({ name: "Prima" })] }), 0));
+  await waitFor(() => expect(saveItinerary).toHaveBeenCalledWith(expect.objectContaining({ title: "Nuovo giro", slug: "nuovo-giro", published: false, stops: [expect.objectContaining({ name: "Seconda" }), expect.objectContaining({ name: "Prima" })] }), 0, "admin"));
   await screen.findByText("Elenco itinerari");
 });

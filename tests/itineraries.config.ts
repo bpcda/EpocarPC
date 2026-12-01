@@ -2,7 +2,7 @@ import { defineConfig, devices } from "@playwright/test";
 import { fileURLToPath } from "node:url";
 
 export default defineConfig({
-  testMatch: "itineraries.spec.ts",
+  testMatch: ["itineraries.spec.ts", "itinerary-community.spec.ts"],
   use: { baseURL: "http://127.0.0.1:5191", launchOptions: { executablePath: process.env.CHROMIUM_PATH } },
   projects: [
     { name: "desktop", use: { viewport: { width: 1440, height: 1000 } } },

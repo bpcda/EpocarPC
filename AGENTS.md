@@ -33,6 +33,6 @@
 
 ## Development workflow
 
-- Exception to the editorial Strapi rule: curated itineraries are managed in the site dashboard and stored on the external Supabase instance (setup/itineraries.sql), behind src/lib/itineraries.ts. Only published records are public; only admins write; URLs are immutable and revisions protect concurrent changes. No social/user contributions or routing engine in v1.
+- Exception to the editorial Strapi rule: itineraries remain in external Supabase behind src/lib/itineraries.ts. Community v2 (setup/itineraries-community-v2.sql) allows verified-email users to publish their own content via scoped RPCs, with chosen public names, unique ratings, private reports and immutable moderation audit. Metadata stays private; hidden content cannot be republished by its author; deleted-account itineraries require editorial adoption. Account deletion preflight validates the v2 hooks before writes. No routing engine or broader social feature.
 
 Use RTK for shell commands (use `rtk proxy` for commands without a dedicated wrapper). Apply the Ponytail skill to coding tasks.

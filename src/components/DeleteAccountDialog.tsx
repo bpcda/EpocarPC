@@ -72,6 +72,7 @@ export default function DeleteAccountDialog({ open, onOpenChange, mode, targetUs
                   {kind === "user" && (mode === "self" ? "Nessuna domanda di ammissione in corso." : "Solo utente del portale, nessuna domanda in corso.")}
                 </p>
               )}
+              <p className="text-xs text-muted-foreground">Se hai contribuito agli itinerari, firma pubblica e valutazioni personali vengono rimosse. I percorsi già pubblicati passano alla revisione della redazione, che può adottarli come «Proposto da un utente della community»; le bozze mai pubblicate vengono eliminate.</p>
               <p className="text-xs text-muted-foreground">Verranno eliminati foto profilo, profilo, veicoli e ruoli del portale; le iscrizioni agli eventi restano anonime. {PRIVACY_NOTE}</p>
             </div>
           </AlertDialogDescription>

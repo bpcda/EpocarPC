@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { emptyItinerary, itineraryInputSchema, itinerarySlug, listItineraries, loadItinerary, saveItinerary, uploadItineraryImage } from "@/lib/itineraries";
 
-const api = vi.hoisted(() => ({ from: vi.fn(), storage: { from: vi.fn() } }));
+const api = vi.hoisted(() => ({ from: vi.fn(), rpc: vi.fn(), storage: { from: vi.fn() } }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: api }));
 const record = () => ({ ...emptyItinerary(), title: "Giro", slug: "giro", revision: 1, created_at: "2026-12-01", updated_at: "2026-12-01" });
 describe("itinerary boundaries", () => {
@@ -19,6 +19,7 @@ describe("itinerary boundaries", () => {
     expect(itineraryInputSchema.safeParse({ ...input, stops: [{ name: "Tappa", location: "", description: "", map_url: "javascript:alert(1)" }] }).success).toBe(false);
   });
   it("requests the full requested page with server search and vehicle filters, excluding drafts", async () => {
+    api.rpc.mockResolvedValue({ data: null, error: { code: "PGRST202" } });
     const q = { select: vi.fn(), eq: vi.fn(), ilike: vi.fn(), contains: vi.fn(), order: vi.fn(), range: vi.fn() };
     for (const key of ["select", "eq", "ilike", "contains", "order"] as const) q[key].mockReturnValue(q);
     q.range.mockResolvedValue({ data: [record()], count: 51, error: null }); api.from.mockReturnValue(q);
@@ -36,13 +37,13 @@ describe("itinerary boundaries", () => {
     expect(api.from).not.toHaveBeenCalled();
   });
   it("never overwrites a concurrent revision or submits server-owned columns", async () => {
-    const q = { update: vi.fn(), eq: vi.fn(), select: vi.fn(), single: vi.fn() };
-    for (const key of ["update", "eq", "select"] as const) q[key].mockReturnValue(q);
-    q.single.mockResolvedValue({ data: null, error: { code: "PGRST116" } }); api.from.mockReturnValue(q);
-    await expect(saveItinerary(record(), 1)).rejects.toThrow(/altro amministratore/);
-    expect(q.eq).toHaveBeenCalledWith("revision", 1);
-    expect(q.update.mock.calls[0][0]).not.toHaveProperty("slug");
-    expect(q.update.mock.calls[0][0]).not.toHaveProperty("revision");
+    api.rpc.mockResolvedValue({ data: null, error: { code: "P0001", message: "stale_revision" } });
+    api.from.mockClear();
+    const row = record();
+    await expect(saveItinerary(row, 1, "mine")).rejects.toThrow(/modificato/);
+    expect(api.rpc).toHaveBeenLastCalledWith("itinerary_save", expect.objectContaining({ _revision: 1, _scope: "mine", _data: expect.objectContaining({ id: row.id }) }));
+    expect(api.rpc.mock.calls.slice(-1)[0]?.[1]._data).not.toHaveProperty("revision");
+    expect(api.from).not.toHaveBeenCalled();
   });
   it("rejects unsafe cover formats and oversized files before uploading", async () => {
     api.storage.from.mockClear();
