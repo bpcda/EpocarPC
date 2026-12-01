@@ -12,6 +12,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { CalendarDays, Newspaper, Images, ClipboardList, Handshake, Users, ShieldCheck, Landmark, Plus, Pencil, Trash2, LogOut, ArrowUpRight, Search, RefreshCw } from "lucide-react";
 import ShootingAgenda from "@/components/admin/ShootingAgenda";
 import BenefitsTab from "@/components/admin/BenefitsTab";
+import ItinerariesTab from "@/components/admin/ItinerariesTab";
 import GalleryTab from "@/components/admin/GalleryTab";
 import RegistrationsTab from "@/components/admin/RegistrationsTab";
 import UsersTab from "@/components/admin/UsersTab";
@@ -27,6 +28,7 @@ type Article = Pick<Tables<"articles">, "id" | "title" | "published" | "created_
 const sections = [
   { value: "events", label: "Eventi", description: "Prepara gli incontri e ritrova gli appuntamenti pubblicati.", icon: CalendarDays },
   { value: "articles", label: "News", description: "Le notizie online, le bozze e le prossime uscite.", icon: Newspaper },
+  { value: "itinerari", label: "Itinerari", description: "Percorsi, tappe e idee per le uscite, curati dalla redazione.", icon: CalendarDays, adminOnly: true },
   { value: "convenzioni", label: "Convenzioni", description: "Gestisci i vantaggi riservati ai soci e le condizioni per usufruirne.", icon: Handshake, adminOnly: true },
   { value: "gallery", label: "Gallery", description: "Le immagini che raccontano la community.", icon: Images },
   { value: "registrations", label: "Iscrizioni eventi", description: "Partecipanti e prenotazioni, raccolti per evento.", icon: ClipboardList },
@@ -144,6 +146,7 @@ export default function AdminDashboard() {
             {!query.isPending && !query.isError && <p role="status" className="text-xs text-muted-foreground mt-4">{matching.length} {matching.length === 1 ? "contenuto" : "contenuti"}{search || filter !== "all" ? ` su ${rows.length}` : ""}</p>}
           </TabsContent>}
           {isAdmin && user && <TabsContent value="convenzioni" className="m-0"><BenefitsTab owner={user.id} /></TabsContent>}
+          {isAdmin && user && <TabsContent value="itinerari" className="m-0"><ItinerariesTab owner={user.id} /></TabsContent>}
           <TabsContent value="gallery" className="m-0"><GalleryTab userId={user?.id} /></TabsContent>
           <TabsContent value="registrations" className="m-0"><RegistrationsTab /></TabsContent>
           <TabsContent value="association" className="m-0"><AssociationTab /></TabsContent>

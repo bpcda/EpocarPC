@@ -38,6 +38,8 @@ export default function Footer() {
               <Link to="/associazione/iscrizione" className={linkCls}>Diventa socio</Link>
               <Link to="/convenzioni" className={linkCls}>Convenzioni per i soci</Link>
               <Link to="/eventi" className={linkCls}>Eventi</Link>
+              <Link to="/itinerari" className={linkCls}>Itinerari</Link>
+              <Link to="/tessera-digitale" className={linkCls}>La tessera nel Wallet</Link>
               <Link to="/news" className={linkCls}>News</Link>
               <Link to="/gallery" className={linkCls}>Gallery</Link>
               <Link to="/community" className={linkCls}>Community</Link>

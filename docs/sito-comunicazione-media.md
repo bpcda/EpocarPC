@@ -1,6 +1,6 @@
 # Il sito Epocar: guida breve per comunicazione e media
 
-Aggiornamento: 19 novembre 2026 · Sito: https://epocarpc.com
+Aggiornamento: 1 dicembre 2026 · Sito: https://epocarpc.com
 
 ## Il messaggio da far passare
 
@@ -20,22 +20,20 @@ Il sito è il punto di incontro online di Epocar: permette di conoscere la commu
 
 Per il post di lancio concentriamoci su account, garage ed eventi. Prima di usare schermate di aree personali, impiegare dati dimostrativi o autorizzati.
 
-## Le novità da raccontare come progetti
+## Funzioni disponibili e progetti futuri
 
-La pagina [Le prossime novità](https://epocarpc.com/novita) raccoglie quattro anteprime. **Sono pagine informative “in costruzione”: le funzioni non sono ancora attive e non hanno date di lancio.**
+- **Tessera nel Wallet:** disponibile ai soci quando predisposta dall’associazione; i pulsanti Apple/Google compaiono nell’Area socio. Emissione e aggiornamenti non sono automatici. La pagina informativa è [/tessera-digitale](https://epocarpc.com/tessera-digitale).
+- **Itinerari:** catalogo pubblico con schede, tappe e apertura della mappa esterna, curato dagli amministratori. I percorsi compaiono solo quando pubblicati; non è un navigatore né una funzione social. La pagina è [/itinerari](https://epocarpc.com/itinerari).
+- **Convenzioni:** pagina dei vantaggi per i soci, con condizioni gestite dalla dashboard; annunciare solo gli accordi effettivamente pubblicati.
+- **Social interno:** resta un progetto rimandato, senza data di lancio. La pagina [/community/social](https://epocarpc.com/community/social) è un’anteprima informativa. Moderazione e partecipazione sono ancora da definire.
 
-| Proposta | A cosa servirà | Pagina di anteprima |
-| --- | --- | --- |
-| Mini social interno | Bacheca per gli iscritti, foto, storie e commenti; prima dell’apertura servono regole, moderazione e scelte sulla privacy. | [/community/social](https://epocarpc.com/community/social) |
-| Tessera Apple Wallet e Google Wallet | Portare sul telefono la tessera dei soci con ammissione confermata; integrazioni ancora da realizzare e verificare. | [/tessera-digitale](https://epocarpc.com/tessera-digitale) |
-| Itinerari | Raccogliere percorsi, tappe e idee per uscite con i mezzi storici. | [/itinerari](https://epocarpc.com/itinerari) |
-| Convenzioni | Presentare in futuro accordi confermati per i soci, con condizioni chiare; nessuno sconto o partner è annunciato adesso. | [/convenzioni](https://epocarpc.com/convenzioni) |
+La pagina [Le prossime novità](https://epocarpc.com/novita) presenta solo funzioni future. Non descrivere Wallet e itinerari come integrazioni da realizzare.
 
 Altre idee da valutare successivamente: aggiunta degli eventi al calendario del telefono e avvisi facoltativi sui nuovi appuntamenti. Sono spunti, non impegni di sviluppo.
 
 ## Abstract pronto per il post
 
-> La passione per i motori storici ha una casa online: epocarpc.com. Scopri eventi e raduni, leggi le News e rivivi gli incontri nella gallery. Crea gratuitamente il tuo account e costruisci il tuo garage personale con auto, moto e Vespa. Stiamo progettando anche un social interno, la tessera su Apple Wallet e Google Wallet, itinerari e convenzioni: trovi le prime anteprime nella sezione “Le prossime novità”, ancora in costruzione. Parti dal sito, entra nella community e, se vorrai, presenta la domanda per diventare socio: la registrazione al portale e l’ammissione all’associazione sono due passaggi distinti.
+> La passione per i motori storici ha una casa online: epocarpc.com. Scopri eventi e raduni, leggi le News e rivivi gli incontri nella gallery. Crea gratuitamente il tuo account e costruisci il tuo garage personale con auto, moto e Vespa. Scopri anche il catalogo itinerari e le convenzioni pubblicate. I soci trovano nell’Area socio la tessera Wallet quando predisposta dall’associazione. Il social interno resta un progetto futuro, senza data di apertura. Parti dal sito, entra nella community e, se vorrai, presenta la domanda per diventare socio: la registrazione al portale e l’ammissione all’associazione sono due passaggi distinti.
 
 **Invito principale:** “Crea il tuo account gratuito su epocarpc.com”.
 
@@ -47,7 +45,7 @@ Altre idee da valutare successivamente: aggiunta degli eventi al calendario del 
 2. Storie con il link https://epocarpc.com/auth?mode=signup e un richiamo alla pagina Eventi.
 3. Un contenuto successivo sulle novità, sempre indicate come “in costruzione”; solo dopo, un approfondimento sul percorso associativo.
 
-Misuriamo prima le nuove registrazioni al sito e poi le domande associative. Evitiamo “basta registrarsi per diventare socio”, “social già attivo”, “scarica la tessera Wallet” e promesse di sconti o date.
+Misuriamo prima le nuove registrazioni al sito e poi le domande associative. Evitiamo “basta registrarsi per diventare socio”, “social già attivo”, “tessera Wallet automatica” e promesse di sconti o date. La disponibilità del pass va verificata nell’Area socio.
 
 ## Nota per il lavoro successivo
 

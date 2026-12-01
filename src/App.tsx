@@ -30,6 +30,9 @@ import CmsPage from "./pages/CmsPage.tsx";
 import { NewsList, NewsDetail } from "./pages/News.tsx";
 import Faq from "./pages/Faq.tsx";
 import Novita, { futureFeatures, InCostruzione } from "./pages/Novita.tsx";
+import Itinerari, { ItineraryDetail } from "./pages/Itinerari";
+import AdminItineraryEditor from "./pages/AdminItineraryEditor";
+import TesseraDigitale from "./pages/TesseraDigitale";
 import VerificaTessera from "./pages/VerificaTessera.tsx";
 import GestioneTessere from "./pages/GestioneTessere.tsx";
 import Consiglio from "./pages/Consiglio.tsx";
@@ -67,6 +70,10 @@ const App = () => (
           <Route path="/convenzioni" element={<Convenzioni />} />
           <Route path="/community" element={<Community />} />
           <Route path="/novita" element={<Novita />} />
+          <Route path="/tessera-digitale" element={<TesseraDigitale />} />
+          <Route path="/itinerari" element={<Itinerari />} />
+          <Route path="/itinerari/:slug" element={<ItineraryDetail />} />
+          <Route path="/admin/itinerari/:id" element={<ProtectedRoute adminOnly><AdminItineraryEditor /></ProtectedRoute>} />
           <Route path="/verifica-tessera" element={<VerificaTessera />} />
           <Route path="/gestione-tessere" element={<UserProtectedRoute><GestioneTessere /></UserProtectedRoute>} />
           {futureFeatures.map(feature => <Route key={feature.path} path={feature.path} element={<InCostruzione feature={feature} />} />)}

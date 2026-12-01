@@ -14,6 +14,7 @@ const associationLinks = [
 ];
 const mainLinks = [
   { label: "Eventi", href: "/eventi" },
+  { label: "Itinerari", href: "/itinerari" },
   { label: "News", href: "/news" },
   { label: "Gallery", href: "/gallery" },
   { label: "Contatti", href: "/contatti" },

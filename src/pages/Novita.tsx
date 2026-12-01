@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { Map, MessageCircle, Wallet } from "lucide-react";
+import { MessageCircle } from "lucide-react";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import PageMeta from "@/components/PageMeta";
@@ -13,25 +13,11 @@ export const futureFeatures = [
     description: "Uno spazio interno per raccontare la tua passione, condividere foto e storie e conoscere altri appassionati.",
     detail: "L’idea è partire da una bacheca per gli iscritti al sito, con post e commenti. Prima dell’apertura definiremo moderazione, regole di partecipazione e visibilità dei contenuti: il tuo profilo e il tuo garage restano privati.",
   },
-  {
-    path: "/tessera-digitale",
-    title: "La tessera nel Wallet",
-    icon: Wallet,
-    description: "La proposta per portare la tessera associativa su Apple Wallet e Google Wallet, direttamente sul telefono.",
-    detail: "La futura tessera sarà dedicata ai soci con ammissione confermata e dati verificati dall’associazione. La registrazione al sito non rilascia una tessera. L’integrazione con i due Wallet è ancora da realizzare e verificare.",
-  },
-  {
-    path: "/itinerari",
-    title: "Itinerari da condividere",
-    icon: Map,
-    description: "Idee per giri in auto, moto e Vespa d’epoca: percorsi, tappe e luoghi da scoprire insieme.",
-    detail: "Vorremmo raccogliere itinerari curati dalla community e dalla redazione, con informazioni utili per organizzare un’uscita. Per gli appuntamenti già disponibili puoi consultare la pagina Eventi.",
-  },
 ];
 
 export default function Novita() {
   return <>
-    <PageMeta title="Le prossime novità — Epocar" description="Scopri le idee per il futuro del sito Epocar: social interno, tessera Wallet, itinerari. Funzioni in costruzione." path="/novita" />
+    <PageMeta title="Le prossime novità — Epocar" description="Le idee per il futuro del sito Epocar: il social interno resta un progetto in valutazione, senza una data di lancio." path="/novita" />
     <Navbar />
     <main className="min-h-screen bg-foreground text-primary-foreground pt-32 pb-24 lg:pt-40">
       <div className="max-w-6xl mx-auto px-6 lg:px-8">

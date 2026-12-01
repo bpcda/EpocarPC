@@ -33,4 +33,6 @@
 
 ## Development workflow
 
+- Exception to the editorial Strapi rule: curated itineraries are managed in the site dashboard and stored on the external Supabase instance (setup/itineraries.sql), behind src/lib/itineraries.ts. Only published records are public; only admins write; URLs are immutable and revisions protect concurrent changes. No social/user contributions or routing engine in v1.
+
 Use RTK for shell commands (use `rtk proxy` for commands without a dedicated wrapper). Apply the Ponytail skill to coding tasks.
