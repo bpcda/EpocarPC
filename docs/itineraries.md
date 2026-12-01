@@ -61,3 +61,9 @@ Il modulo resta in src/lib/itineraries.ts; editor e presentazione non accedono a
 Dopo v2 applicare `setup/itineraries-recommendations-v3.sql` prima di pubblicare il frontend. Non rieseguire v2 dopo v3 senza reinstallare anche v3: v2 sostituirebbe la RPC di salvataggio. La migrazione v3 è rieseguibile e non modifica i consigli esistenti.
 
 La sezione facoltativa contiene fino a 20 consigli ordinati per itinerario (categoria `food`/`experience`, nome, località, descrizione come testo semplice e mappa HTTPS). È condivisa tra editor community e redazione e segue proprietà, revisioni e moderazione dell’itinerario. I client precedenti che omettono `recommendations` conservano i valori esistenti; un array vuoto esplicito li rimuove. I dati precedenti si leggono come elenco vuoto. Nessun servizio di ricerca locali o prenotazione.
+
+## PDF degli itinerari
+
+La scheda pubblica offre “Scarica PDF”, anche senza account. Prima del download si rilegge l’itinerario pubblicato, quindi si genera un A4 con logo e font Epocar locali (licenze in src/assets/pdf), descrizione, tappe, consigli, link cliccabili e QR della mappa. Le copertine private vengono richieste con firma di 60 secondi e inserite nel documento solo se leggibili; un’immagine mancante non blocca il PDF. Nessun servizio esterno riceve il contenuto.
+
+Il generatore è caricato soltanto al clic. Il PDF esclude recensioni, segnalazioni e dati privati. Per URL della mappa troppo grandi per il QR, il QR apre la scheda pubblica che contiene il link; il collegamento cliccabile al percorso resta presente. Le prove brevi e lunghe con accenti sono generate e renderizzate in work/itinerary-pdf-preview (artefatti locali non da committare).

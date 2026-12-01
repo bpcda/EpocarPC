@@ -88,6 +88,7 @@ function MemberDashboard({ userId, name, category, status, card, admission, admi
           {statute ? (
             <a className="underline text-primary-foreground" href={publicAssociationFile("association-documents", statute.path)} target="_blank" rel="noreferrer">Statuto ({statute.filename})</a>
           ) : <p className="text-primary-foreground/60">Statuto non ancora pubblicato.</p>}
+          {applicationStatus && <p className="mt-3"><Link className="underline" to="/associazione/iscrizione">Consulta la tua domanda</Link></p>}
           <p className="mt-3"><Link to="/associazione" className="underline text-primary-foreground/80">Pagina Associazione</Link></p>
         </section>
 
@@ -135,14 +136,14 @@ export default function MemberArea({ userId }: { userId: string }) {
     <MemberDashboard userId={userId} name={name} category={m.category} status={!confirmed && m.membership_status === "active" ? "Ammissione da verificare" : MEMBERSHIP_STATUS[m.membership_status]}
       card={m.card_number} admission={m.admission_date ?? a?.approved_at ?? null} admissionProof={admissionProof} board={board}
       note={m.public_message ?? a?.public_status_message} member={m}
-      confirmed={confirmed} applicationStatus={a ? APPLICATION_STATUS[a.status] : undefined}
+      confirmed={confirmed} applicationStatus={a ? APPLICATION_STATUS[a.status] + (a.submission_method === "assisted" ? " · con assistenza" : "") : undefined}
       feeLabel={annual ? `Quota ${annual.membership_year}` : m.membership_year ? `Quota ${m.membership_year}` : "Quota annuale"}
       fee={m.fee_status ? FEE_STATUS[m.fee_status] : null} annual={annual} />
   );
 
   if (roleCategory) return (
     <MemberDashboard userId={userId} name={name} category={roleCategory} status={confirmed ? "Socio" : "Ammissione da verificare"} card={null} admission={a?.approved_at ?? null}
-      admissionProof={admissionProof} confirmed={confirmed} applicationStatus={a ? APPLICATION_STATUS[a.status] : undefined} note={a?.public_status_message}
+      admissionProof={admissionProof} confirmed={confirmed} applicationStatus={a ? APPLICATION_STATUS[a.status] + (a.submission_method === "assisted" ? " · con assistenza" : "") : undefined} note={a?.public_status_message}
       member={null} board={board} feeLabel="Quota annuale" fee={null} annual={null} />
   );
 
@@ -166,6 +167,7 @@ export default function MemberArea({ userId }: { userId: string }) {
     <section>
       <h2 className={title}>{h}</h2>
       <p className={text}>{p}</p>
+      {a.submission_method === "assisted" && <p className={text}>Domanda inviata con assistenza della segreteria. <Link className="underline" to="/associazione/iscrizione">Consulta la domanda e la documentazione</Link>.</p>}
       {a.public_status_message && <p className={text}>{a.public_status_message}</p>}
       {a.status === "approved" && <dl className="max-w-xl"><Row label="Tessera" value={cardLabel(null)} /></dl>}
     </section>

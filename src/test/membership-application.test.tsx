@@ -20,6 +20,7 @@ describe("domanda di ammissione", () => {
   it("la bozza si salva anche incompleta e scarta i formati non validi", () => {
     const p = electronicPayload({ ...emptyForm(), first_name: "Mar", tax_code: "ABC" }, "draft");
     expect(p.status).toBe("draft"); expect(p.tax_code).toBeNull(); expect(p.first_name).toBe("Mar");
+    expect(electronicPayload({ ...emptyForm(), first_name: "M" }, "draft").full_name).toBe("Bozza");
   });
   it("riprendendo la bozza i dati tornano nel modulo", () => {
     const p = electronicPayload(full, "draft");

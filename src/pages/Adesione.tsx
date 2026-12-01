@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { FileDown, Send, CheckCircle2, ArrowLeft, ArrowRight, Printer, Save } from "lucide-react";
 import { toast } from "sonner";
+import { AssistanceHistory } from "@/components/AssistanceHistory";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import PageMeta from "@/components/PageMeta";
@@ -13,7 +14,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 import {
-  associationClient, loadAssociation, submissionSchema, publicAssociationFile, downloadMembership, APPLICATION_STATUS,
+  applicationError, draftOmittedFields, APPLICATION_PERSONAL_FIELDS, associationClient, loadAssociation, submissionSchema, publicAssociationFile, downloadMembership, APPLICATION_STATUS,
   personalStep, associativeStep, declarationsStep, stepErrors, emptyForm, formFromRow, electronicPayload, applicantPayload,
   DECLARATIONS, REQUESTED_CATEGORIES, DECLARATIONS_VERSION,
   type AssociationDocument, type Submission, type ApplicationForm,
@@ -52,7 +53,7 @@ export default function Adesione() {
     if (authLoading) return; let active = true; setLoading(true); setUnavailable(false); setSubmission(null); setRow(null);
     Promise.all([
       // Documents are optional: their absence never blocks the electronic application.
-      loadAssociation().catch((e) => { console.error("[Adesione] documenti non disponibili", e); return { documents: [] as AssociationDocument[] }; }),
+      loadAssociation().catch((e) => { void e; return { documents: [] as AssociationDocument[] }; }),
       user ? associationClient.from("membership_applications").select("*").eq("user_id", user.id).maybeSingle() : Promise.resolve({ data: null, error: null }),
       user ? supabase.from("profiles").select("first_name,last_name,phone,city").eq("user_id", user.id).maybeSingle() : Promise.resolve({ data: null, error: null }),
     ]).then(([materials, application, profile]) => {
@@ -62,7 +63,7 @@ export default function Adesione() {
       const data = application.data as Row | null;
       setRow(data); setSubmission(data ? submissionSchema.parse(data) : null);
       setForm(data?.status === "draft" ? formFromRow(data, base) : base);
-    }).catch((e) => { console.error("[Adesione] lettura domanda non riuscita", e); if (active) setUnavailable(true); }).finally(() => { if (active) setLoading(false); });
+    }).catch((e) => { void e; if (active) setUnavailable(true); }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [user?.id, authLoading, reload]);
 
@@ -77,6 +78,8 @@ export default function Adesione() {
     busy.current = true; setSending(true);
     try {
       const fields = applicantPayload(electronicPayload(form, status, row));
+      const omitted = status === "draft" ? draftOmittedFields(form) : [];
+      if (omitted.length) toast.warning("Bozza parziale: non saranno salvati i campi non validi: " + omitted.map(k => APPLICATION_PERSONAL_FIELDS.find(f => f[0] === k)?.[1] ?? k).join(", "));
       const result = isDraft
         ? await associationClient.from("membership_applications").update(fields).eq("id", submission!.id).eq("status", "draft").select("*").single()
         : await associationClient.from("membership_applications").insert({ user_id: user.id, ...fields, acknowledged: true, statute_path: statute?.path ?? null, form_path: moduleDoc?.path ?? null }).select("*").single();
@@ -88,8 +91,8 @@ export default function Adesione() {
       setRow(result.data); setSubmission(submissionSchema.parse(result.data));
       return true;
     } catch (e) {
-      console.error("[Adesione] salvataggio non riuscito", e);
-      toast.error(status === "draft" ? "Salvataggio bozza non riuscito. Riprova più tardi." : "Invio non completato. Controlla i dati o verifica se la domanda risulta già inviata.");
+
+      toast.error(applicationError(e));
       return false;
     } finally { busy.current = false; setSending(false); }
   }
@@ -131,6 +134,7 @@ export default function Adesione() {
             <CheckCircle2 className="h-8 w-8 mb-4 print:hidden" />
             <h2 className="text-3xl mb-3">{submission.status === "submitted" ? "Domanda ricevuta" : APPLICATION_STATUS[submission.status]}</h2>
             {submission.status === "submitted" && <p className="text-primary-foreground/75 mb-6">La tua domanda è stata trasmessa all’Associazione e sarà esaminata secondo la procedura prevista. Puoi controllarne lo stato dalla tua Area Socio.</p>}
+            {submission.submission_method === "assisted" && <p className="mb-4">Domanda inviata con assistenza della segreteria. Le dichiarazioni documentate restano distinte dalle accettazioni effettuate sul sito.</p>}
             {submission.public_status_message && <p className="text-primary-foreground/75 mb-6">{submission.public_status_message}</p>}
             {v("application_kind") === "electronic" && <dl className="text-sm mb-6 space-y-1" aria-label="Copia della domanda">
               <div><dt className="inline text-primary-foreground/60">Domanda n. </dt><dd className="inline font-mono">{submission.id}</dd></div>
@@ -142,6 +146,7 @@ export default function Adesione() {
               <div className="pt-2"><dt className="text-primary-foreground/60">Dichiarazioni (versione {v("declarations_version")}):</dt><dd><ul className="list-disc pl-5">{DECLARATIONS.filter(d => v(d.key)).map(d => <li key={d.key}>{d.label}</li>)}</ul></dd></div>
               <div className="pt-2"><dt className="inline text-primary-foreground/60">Stato: </dt><dd className="inline">Domanda presentata</dd></div>
             </dl>}
+            {submission.submission_method === "assisted" && <AssistanceHistory id={submission.id} />}
             <div className="flex flex-wrap gap-3 print:hidden">
               <Button variant="hero-primary" asChild><Link to="/account?tab=socio">Vai alla tua Area Socio</Link></Button>
               {v("application_kind") === "electronic" && <Button variant="hero-secondary" onClick={() => window.print()}><Printer /> Stampa la domanda</Button>}

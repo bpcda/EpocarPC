@@ -1,4 +1,5 @@
 import { useAuth } from "@/hooks/use-auth";
+import ItineraryPdfButton from "@/components/itineraries/ItineraryPdfButton";
 import ItineraryCover from "@/components/itineraries/ItineraryCover";
 import ItineraryFeedback, { ItineraryRating } from "@/components/itineraries/ItineraryFeedback";
 import { useState } from "react";
@@ -65,6 +66,7 @@ export function ItineraryDetail() {
           {row.duration_minutes !== null && <div><dt className="text-sm text-muted-foreground">Tempo indicativo di percorrenza</dt><dd>{row.duration_minutes} minuti</dd></div>}
         </dl>
         <Button className="min-h-11 h-auto whitespace-normal" asChild><a href={row.map_url} target="_blank" rel="noopener noreferrer">Apri il percorso sulla mappa ↗</a></Button>
+        <ItineraryPdfButton slug={row.slug} />
         <RichText content={row.content} className="prose-lg" />
         {row.stops.length > 0 && <section><h2 className="font-headline text-3xl mb-5">Le tappe</h2><ol className="space-y-5">{row.stops.map((stop, i) => <li key={i} className="border-t pt-4 break-words"><h3 className="font-semibold">{i + 1}. {stop.name}</h3>{stop.location && <p className="text-sm text-muted-foreground mt-1">{stop.location}</p>}{stop.description && <p className="whitespace-pre-line mt-3">{stop.description}</p>}{stop.map_url && <a className="inline-flex min-h-11 items-center underline" href={stop.map_url} target="_blank" rel="noopener noreferrer">Apri questa tappa sulla mappa ↗</a>}</li>)}</ol></section>}
         {!!row.recommendations?.length && <section aria-label="Dove mangiare ed esperienze"><h2 className="font-headline text-3xl mb-5">Dove mangiare ed esperienze</h2><ul className="space-y-5">{row.recommendations.map((item, index) => <li key={index} className="border-t pt-4 break-words"><p className="text-sm text-muted-foreground">{itineraryRecommendationCategories[item.category]}</p><h3 className="font-semibold">{item.name}</h3>{item.location && <p className="text-sm text-muted-foreground mt-1">{item.location}</p>}{item.description && <p className="whitespace-pre-line mt-3">{item.description}</p>}{item.map_url && <a className="inline-flex min-h-11 items-center underline" href={item.map_url} target="_blank" rel="noopener noreferrer">Apri sulla mappa ↗</a>}</li>)}</ul></section>}

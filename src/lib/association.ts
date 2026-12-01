@@ -31,6 +31,7 @@ export const submissionSchema = z.object({
   status: z.enum(APPLICATION_STATUSES).default("submitted"),
   submitted_at: z.string().nullable().optional(), approved_at: z.string().nullable().optional(), rejected_at: z.string().nullable().optional(),
   public_status_message: z.string().nullable().optional(),
+  assistance_revision: z.number().int().nonnegative().optional(), submission_method: z.enum(["self", "assisted"]).optional(), assisted_at: z.string().nullable().optional(),
   resolution_ref: z.string().nullable().optional(), resolution_date: z.string().nullable().optional(), decision_notes: z.string().nullable().optional(), member_id: z.string().nullable().optional(),
 });
 /** Applicant-editable fields only: decisions and Treasury-governed data are never sent from the browser. */
@@ -202,9 +203,10 @@ export function formFromRow(row: Record<string, unknown>, fallback: ApplicationF
 export function electronicPayload(f: ApplicationForm, status: "draft" | "submitted", previous?: Record<string, unknown> | null) {
   const empty = (s: string) => (s.trim() ? s.trim() : null);
   const now = new Date().toISOString();
+  const fullName = `${f.first_name.trim()} ${f.last_name.trim()}`.trim();
   const out: Record<string, unknown> = {
     application_kind: "electronic", status, declarations_version: DECLARATIONS_VERSION,
-    full_name: `${f.first_name.trim()} ${f.last_name.trim()}`.trim() || "Bozza",
+    full_name: fullName.length >= 2 ? fullName : "Bozza",
     first_name: empty(f.first_name), last_name: empty(f.last_name), birth_date: f.birth_date || null, birth_place: empty(f.birth_place),
     tax_code: empty(f.tax_code.toUpperCase()), email: f.email.trim(), phone: empty(f.phone), address: empty(f.address),
     postal_code: empty(f.postal_code), city: empty(f.city), province: empty(f.province.toUpperCase()),
@@ -218,4 +220,24 @@ export function electronicPayload(f: ApplicationForm, status: "draft" | "submitt
     }
   }
   return out;
+}
+
+export const APPLICATION_PERSONAL_FIELDS = [
+  ["first_name", "Nome", "text"], ["last_name", "Cognome", "text"],
+  ["birth_date", "Data di nascita", "date"], ["birth_place", "Luogo di nascita", "text"],
+  ["tax_code", "Codice fiscale", "text"], ["email", "Email", "email"],
+  ["phone", "Telefono", "tel"], ["address", "Indirizzo", "text"],
+  ["postal_code", "CAP", "text"], ["city", "Comune", "text"], ["province", "Provincia", "text"],
+] as const;
+export function applicationError(error: unknown): string {
+  const e = error as { code?: string; message?: string; status?: number } | null;
+  if (e?.code === "PGRST202") return "L’assistenza alle domande richiede l’aggiornamento del database.";
+  if (["stale_revision", "request_conflict", "draft_required"].includes(e?.message ?? "") || e?.code === "23505" || e?.code === "PGRST116") return "La domanda è cambiata o risulta già inviata. Ricarica il riepilogo prima di riprovare.";
+  if (e?.message === "admin_required" || e?.code === "42501" || e?.status === 401 || e?.code === "PGRST301") return "La sessione non consente questa operazione. Accedi nuovamente o verifica i permessi.";
+  if (["declarations_required", "evidence_required", "application_incomplete", "invalid_request"].includes(e?.message ?? "") || ["23514", "23502", "22007", "22008"].includes(e?.code ?? "")) return "Controlla i dati obbligatori e le dichiarazioni: se mancanti, serve la richiesta documentata del richiedente.";
+  if (error instanceof TypeError || e?.message?.includes("fetch")) return "Connessione non disponibile. I dati restano nel modulo: riprova e verifica lo stato prima di un nuovo invio.";
+  return "Operazione non confermata. I dati restano nel modulo: aggiorna lo stato della domanda prima di riprovare.";
+}
+export function draftOmittedFields(form: ApplicationForm) {
+  return (["tax_code", "phone", "postal_code", "province", "birth_date"] as const).filter(k => form[k].trim() && !personalStep.shape[k].safeParse(form[k]).success);
 }

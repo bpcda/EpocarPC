@@ -31,6 +31,8 @@
 - Board post-meeting review (v27–v28): unsigned drafts remain reviewable after closure without reopening attendance/votes or inventing approval; signed/approved acts retain their correction safeguards. Heartbeats never invalidate document context. The personal Codex worker uses hashed, revocable credentials scoped to assigned jobs, local transcription and plan quota; older recording notices require the originally authorised/manual path. See docs/board-codex-routine.md for setup and recovery.
 - Kapso is globally shared: EpocarPC operations always specify project bc79a4e0-d0dd-4f58-8a69-6c5576b1919c and phone_number_id 1429452350257851; preserve global settings. Board notifications contain only an authenticated site link and go only to an explicitly configured recipient.
 
+- Assisted applications (setup/membership-assistance-v1.sql) are admin-only scoped RPCs: immutable private intervention snapshots and documentary declarations never fabricate applicant online acceptance timestamps or grant membership. Drafts and evidence are private to applicant/admin; only Treasury decides. The additive external treasury-sync source is in setup/functions/treasury-sync.
+
 ## Development workflow
 
 - Exception to the editorial Strapi rule: itineraries remain in external Supabase behind src/lib/itineraries.ts. Community v2 (setup/itineraries-community-v2.sql) allows verified-email users to publish their own content via scoped RPCs, with chosen public names, unique ratings, private reports and immutable moderation audit. Metadata stays private; hidden content cannot be republished by its author; deleted-account itineraries require editorial adoption. Account deletion preflight validates the v2 hooks before writes. No routing engine or broader social feature.

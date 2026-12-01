@@ -246,3 +246,7 @@ Il socio vede solo la propria proiezione e le proprie quote annuali (RLS per `us
 2. Ridistribuire `supabase/functions/treasury-sync/index.ts`.
 3. Distribuire il frontend pubblico.
 4. La Tesoreria passa agli eventi v2 (v1 resta accettato durante la transizione).
+
+## Invio assistito (opzionale)
+
+Dopo `setup/membership-assistance-v1.sql`, distribuire sull’istanza esterna il sorgente `setup/functions/treasury-sync/index.ts`. La firma della RPC pending e i campi precedenti non cambiano. Ogni elemento aggiunge `submission_method` (`self`/`assisted`) e `assistance` (null oppure data invio, motivo, elenco `documented_declarations`, `document` con nome, `file_url` e durata 600 secondi). Il documento dell’assistenza è anche il fallback di `form` quando manca il modulo originario, così i client precedenti lo possono consultare. Le date di accettazione online non vengono inventate. Dettagli operativi: [membership-assistance.md](membership-assistance.md).

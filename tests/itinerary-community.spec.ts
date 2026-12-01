@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { mkdir } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
 
 const authorId = "10000000-0000-4000-8000-000000000001", voterId = "10000000-0000-4000-8000-000000000002", adminId = "10000000-0000-4000-8000-000000000003";
 const reviewId = "30000000-0000-4000-8000-000000000003", reportId = "40000000-0000-4000-8000-000000000004";
@@ -15,6 +15,7 @@ async function backend(page: Page, mode: "author" | "voter" | "admin") {
   const auth = session(actor);
   await page.addInitScript(value => localStorage.setItem("sb-itineraries-auth-token", JSON.stringify(value)), auth);
   const state = {
+    application: { id: "50000000-0000-4000-8000-000000000005", user_id: authorId, full_name: "Mario Demo", email: "applicant@example.invalid", file_path: null, filename: null, created_at: "2026-12-01T10:00:00Z", updated_at: "2026-12-01T10:00:00Z", status: "draft", application_kind: "electronic", assistance_revision: 0, first_name: "Mario", last_name: "Demo", birth_date: "1980-05-01", birth_place: "Piacenza", tax_code: "RSSMRA80E01G535X", phone: "+39 3331234567", address: "Via Roma 1", postal_code: "29121", city: "Piacenza", province: "PC", requested_category: "Ordinario", motivation: "", applicant_notes: "", statute_accepted_at: "2026-10-01", regulation_accepted_at: "2026-10-01", admission_requested_at: "2026-10-01", rules_commitment_at: "2026-10-01", privacy_accepted_at: null, communications_consent_at: null },
     alias: mode === "author" ? "" : "Viaggiatore", row: mode === "author" ? null : {
       id: "20000000-0000-4000-8000-000000000002", title: "Percorso della community", slug: "percorso-community", summary: "Un percorso dimostrativo locale.", content: "<p>Paesaggio dimostrativo</p>", area: "Piacenza", start: "A", finish: "B", vehicles: ["auto"], image_url: "", cover_path: "", map_url: "https://maps.google.com/?q=B", stops: [], distance_km: null, duration_minutes: null, published: mode !== "admin", revision: 1, created_at: "2026-12-01T10:00:00Z", updated_at: "2026-12-01T10:00:00Z", source: "community", author_name: "Guida dei colli", is_owner: false, community_state: mode === "admin" ? "orphan" : "normal", rating_average: null, rating_count: 0,
     } as Record<string, unknown> | null,
@@ -32,6 +33,7 @@ async function backend(page: Page, mode: "author" | "voter" | "admin") {
       }
       return route.fulfill({ contentType: "image/png", body: png });
     }
+    if (path.startsWith("/storage/v1/object/membership-assistance/")) return route.fulfill({ json: { Key: path, Id: "synthetic" } });
     if (path.startsWith("/storage/v1/object/itinerary-community-images/")) {
       expect(path).toContain(actor + "/"); return route.fulfill({ json: { Key: path, Id: "synthetic" } });
     }
@@ -39,6 +41,11 @@ async function backend(page: Page, mode: "author" | "voter" | "admin") {
     const fn = path.split("/").pop(), args = request.postDataJSON();
     let data: unknown = null;
     switch (fn) {
+      case "membership_assistance_list": data = { rows: [state.application], count: 1 }; break;
+      case "membership_assistance_detail": data = state.application; break;
+      case "membership_assistance_history": data = []; break;
+      case "membership_assistance_save": expect(args._revision).toBe(state.application.assistance_revision); Object.assign(state.application, args._data, { assistance_revision: state.application.assistance_revision + 1 }); data = state.application; break;
+      case "membership_assistance_submit": expect(args._declarations).toEqual(["privacy_accepted_at"]); expect(args._path).toContain(adminId + "/" + state.application.id); Object.assign(state.application, { status: "submitted", submission_method: "assisted", assistance_revision: state.application.assistance_revision + 1 }); data = state.application; break;
       case "itinerary_capabilities": data = 2; break;
       case "itinerary_identity": data = { display_name: state.alias || null, verified: true }; break;
       case "itinerary_set_name": state.alias = args._name; break;
@@ -112,6 +119,12 @@ test("verified site user chooses a public name and publishes from the personal a
   await expect(page.getByRole("region", { name: "Dove mangiare ed esperienze" }).getByRole("heading", { level: 3 })).toHaveText(["Museo della valle", "Trattoria del borgo"]);
   await expect(page.getByText("<b>Consiglio personale</b>", { exact: true })).toBeVisible();
   await screenshot(page, `recommendation-detail-${info.project.name}`);
+  const downloaded = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Scarica PDF" }).click();
+  const pdf = await downloaded;
+  expect(pdf.suggestedFilename()).toBe("Epocar_Itinerario_giro-personale-di-prova.pdf");
+  expect((await readFile((await pdf.path())!)).subarray(0,4).toString()).toBe("%PDF");
+
 
 });
 test("a verified reader rates and sends a private report without automatic hiding", async ({ page }, info) => {
@@ -147,4 +160,22 @@ test("redaction adopts an orphan as a draft, publishes it and moderates a report
   await expect(page.getByText("Nessuna segnalazione aperta.")).toBeVisible();
   await page.goto("/itinerari/percorso-community");
   await expect(page.getByText("Proposto da un utente della community", { exact: true })).toBeVisible();
+});
+
+test("admin completes a draft and submits using documentary evidence on the dashboard", async ({ page }, info) => {
+ const state=await backend(page,"admin");
+ await page.goto("/admin?tab=association");
+ await page.getByRole("button",{name:/Mario Demo · Apri domanda/}).click();
+ await expect(page.getByRole("region",{name:"Dettaglio domanda"})).toBeVisible();
+ await page.getByRole("textbox",{name:"Nome",exact:true}).fill("Mario corretto");
+ await page.getByRole("button",{name:"Salva correzioni"}).click();
+ await expect(page.getByText("Correzioni salvate.")).toBeVisible();
+ await page.getByLabel("Motivo dell’assistenza *").fill("Richiesta scritta ricevuta dalla segreteria");
+ await page.getByLabel(/Domanda o richiesta documentata/).setInputFiles({name:"richiesta.pdf",mimeType:"application/pdf",buffer:Buffer.from("%PDF-synthetic")});
+ await page.getByRole("checkbox",{name:/Il documento attesta/}).check();
+ await screenshot(page,`assistance-${info.project.name}`);
+ await page.getByRole("button",{name:"Rivedi e prepara invio"}).click();
+ await page.getByRole("button",{name:"Conferma e invia domanda"}).click();
+ await expect(page.getByText(/Domanda inviata con assistenza/)).toBeVisible();
+ expect(state.application.status).toBe("submitted");expect(state.application.privacy_accepted_at).toBeNull();
 });
