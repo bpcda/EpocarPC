@@ -5,6 +5,10 @@
       "destination": "/api/gallery"
     },
     {
+      "source": "/calendario/eventi.ics",
+      "destination": "/api/events-calendar"
+    },
+    {
       "source": "/articoli/quando-auto-diventa-epoca",
       "destination": "/index.html"
     },

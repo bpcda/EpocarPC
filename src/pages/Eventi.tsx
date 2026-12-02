@@ -1,3 +1,4 @@
+import CalendarSubscription from "@/components/CalendarSubscription";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
@@ -24,7 +25,7 @@ export default function EventiPage() {
       if (error) throw error;
       return data ?? [];
     },
-    retry: 1,
+    retry: 1, staleTime: 120_000, refetchOnWindowFocus: false,
   });
   const { upcoming, past } = splitEvents(events);
 
@@ -49,6 +50,7 @@ export default function EventiPage() {
             <h1 id="events-title" className="font-headline text-6xl md:text-8xl lg:text-9xl leading-none tracking-wide mb-6">EVENTI</h1>
             <p className="max-w-xl text-primary-foreground/85 leading-relaxed mb-12">I prossimi appuntamenti e i ricordi dei giri già fatti insieme.</p>
             <Link className="inline-block underline underline-offset-4 mb-8" to="/natale-su-ruote/shooting">Natale su Ruote · Shooting fotografico</Link>
+            <div><CalendarSubscription /></div>
             {isLoading ? <p role="status">Caricamento del calendario…</p>
               : isError ? <div role="alert"><p className="mb-4">Il calendario non è disponibile in questo momento.</p><Button variant="hero-secondary" onClick={() => refetch()}>Riprova</Button></div>
               : <>

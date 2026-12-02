@@ -1,0 +1,30 @@
+{
+  "scope": "synthetic local production build; not production billing",
+  "before_entry": {
+    "entry": "index-p_T5XktT.js",
+    "bytes": 1991284,
+    "gzip_bytes": 583249
+  },
+  "after_entry": {
+    "entry": "index-BS30CuKG.js",
+    "bytes": 662544,
+    "gzip_bytes": 196591
+  },
+  "thumbnail_sample": {
+    "original_bytes": 280186,
+    "thumbnail_bytes": 31888,
+    "width": 600,
+    "height": 397
+  },
+  "production_usage_missing": [
+    "billing period/reset date",
+    "daily usage by service and project",
+    "cached and uncached egress",
+    "Vercel usage",
+    "shared server available capacity",
+    "public gallery inventory without a matching public project key"
+  ],
+  "cdn_cache_hit_verified_in_production": false,
+  "browser_scenarios_passed": 7,
+  "database_migrations_tested": "isolated PostgreSQL 17"
+}
