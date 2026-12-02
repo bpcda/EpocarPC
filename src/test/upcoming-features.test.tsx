@@ -1,7 +1,8 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import Novita, { futureFeatures, InCostruzione } from "@/pages/Novita";
+import Novita, { InCostruzione } from "@/pages/Novita";
+import { futureFeatures } from "@/lib/future-features";
 
 vi.mock("@/components/Navbar", () => ({ default: () => null }));
 vi.mock("@/components/Footer", () => ({ default: () => null }));

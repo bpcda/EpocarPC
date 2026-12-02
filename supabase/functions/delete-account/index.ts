@@ -12,8 +12,7 @@ const USER_BUCKETS = ["avatars", "vehicles", "registration-uploads"];
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json", "Cache-Control": "no-store" } });
 
-// deno-lint-ignore no-explicit-any
-async function removeFolder(db: any, bucket: string, folder: string) {
+async function removeFolder(db: ReturnType<typeof createClient>, bucket: string, folder: string) {
   for (let i = 0; i < 20; i++) {
     const { data, error } = await db.storage.from(bucket).list(folder, { limit: 100 });
     if (error || !data?.length) return;

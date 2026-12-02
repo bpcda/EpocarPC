@@ -1,42 +1,49 @@
-import ItineraryEditor from "./components/itineraries/ItineraryEditor";
+import { lazy, Suspense } from "react";
+import { useLocation } from "react-router-dom";
+import RouteBoundary from "./components/RouteBoundary";
+import { futureFeatures } from "./lib/future-features";
+const ItineraryEditor = lazy(() => import("./components/itineraries/ItineraryEditor"));
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import Index from "./pages/Index.tsx";
-import Shooting from "./pages/Shooting";
-import Eventi from "./pages/Eventi.tsx";
-import EventoIscrizione from "./pages/EventoIscrizione.tsx";
-import Convenzioni from "./pages/Convenzioni";
-import Community from "./pages/Community.tsx";
-import PrivacyAccount from "./pages/PrivacyAccount";
-import Contatti from "./pages/Contatti.tsx";
-import Articoli from "./pages/Articoli.tsx";
-import QuandoAutoEpoca from "./pages/QuandoAutoEpoca.tsx";
-import Gallery from "./pages/Gallery.tsx";
-import ChiSiamo from "./pages/ChiSiamo.tsx";
-import Associazione from "./pages/Associazione.tsx";
-import Adesione from "./pages/Adesione.tsx";
-import AdminDashboard from "./pages/AdminDashboard.tsx";
-import AdminEventEditor from "./pages/AdminEventEditor.tsx";
-import AdminArticleEditor from "./pages/AdminArticleEditor.tsx";
-import ShootingFieldSheet from "./pages/ShootingFieldSheet";
+const Shooting = lazy(() => import("./pages/Shooting"));
+const Eventi = lazy(() => import("./pages/Eventi.tsx"));
+const EventoIscrizione = lazy(() => import("./pages/EventoIscrizione.tsx"));
+const Convenzioni = lazy(() => import("./pages/Convenzioni"));
+const Community = lazy(() => import("./pages/Community.tsx"));
+const PrivacyAccount = lazy(() => import("./pages/PrivacyAccount"));
+const Contatti = lazy(() => import("./pages/Contatti.tsx"));
+const Articoli = lazy(() => import("./pages/Articoli.tsx"));
+const QuandoAutoEpoca = lazy(() => import("./pages/QuandoAutoEpoca.tsx"));
+const Gallery = lazy(() => import("./pages/Gallery.tsx"));
+const ChiSiamo = lazy(() => import("./pages/ChiSiamo.tsx"));
+const Associazione = lazy(() => import("./pages/Associazione.tsx"));
+const Adesione = lazy(() => import("./pages/Adesione.tsx"));
+const AdminDashboard = lazy(() => import("./pages/AdminDashboard.tsx"));
+const AdminEventEditor = lazy(() => import("./pages/AdminEventEditor.tsx"));
+const AdminArticleEditor = lazy(() => import("./pages/AdminArticleEditor.tsx"));
+const ShootingFieldSheet = lazy(() => import("./pages/ShootingFieldSheet"));
 import ProtectedRoute from "./components/ProtectedRoute.tsx";
 import UserProtectedRoute from "./components/UserProtectedRoute.tsx";
-import Auth from "./pages/Auth.tsx";
-import Account from "./pages/Account.tsx";
-import NotFound from "./pages/NotFound.tsx";
-import CmsPage from "./pages/CmsPage.tsx";
-import { NewsList, NewsDetail } from "./pages/News.tsx";
-import Faq from "./pages/Faq.tsx";
-import Novita, { futureFeatures, InCostruzione } from "./pages/Novita.tsx";
-import Itinerari, { ItineraryDetail } from "./pages/Itinerari";
-import AdminItineraryEditor from "./pages/AdminItineraryEditor";
-import TesseraDigitale from "./pages/TesseraDigitale";
-import VerificaTessera from "./pages/VerificaTessera.tsx";
-import GestioneTessere from "./pages/GestioneTessere.tsx";
-import Consiglio from "./pages/Consiglio.tsx";
+const Auth = lazy(() => import("./pages/Auth.tsx"));
+const Account = lazy(() => import("./pages/Account.tsx"));
+const NotFound = lazy(() => import("./pages/NotFound.tsx"));
+const CmsPage = lazy(() => import("./pages/CmsPage.tsx"));
+const NewsList = lazy(() => import("./pages/News").then(m => ({ default: m.NewsList })));
+const NewsDetail = lazy(() => import("./pages/News").then(m => ({ default: m.NewsDetail })));
+const Faq = lazy(() => import("./pages/Faq.tsx"));
+const Novita = lazy(() => import("./pages/Novita"));
+const InCostruzione = lazy(() => import("./pages/Novita").then(m => ({ default: m.InCostruzione })));
+const Itinerari = lazy(() => import("./pages/Itinerari"));
+const ItineraryDetail = lazy(() => import("./pages/Itinerari").then(m => ({ default: m.ItineraryDetail })));
+const AdminItineraryEditor = lazy(() => import("./pages/AdminItineraryEditor"));
+const TesseraDigitale = lazy(() => import("./pages/TesseraDigitale"));
+const VerificaTessera = lazy(() => import("./pages/VerificaTessera.tsx"));
+const GestioneTessere = lazy(() => import("./pages/GestioneTessere.tsx"));
+const Consiglio = lazy(() => import("./pages/Consiglio.tsx"));
 import ScrollToTop from "./components/ScrollToTop.tsx";
 import { Navigate } from "react-router-dom";
 import { AuthProvider } from "./hooks/use-auth.ts";
@@ -46,19 +53,10 @@ import { publicAnalyticsEvent } from "./lib/analytics";
 
 const queryClient = new QueryClient();
 
-const App = () => (
-  <QueryClientProvider client={queryClient}>
-    <TooltipProvider>
-      <Toaster />
-      <Sonner />
-      <BrowserRouter>
-        <AuthProvider>
-          <ScrollToTop />
-          {import.meta.env.PROD && <>
-            <Analytics beforeSend={publicAnalyticsEvent} />
-            <SpeedInsights beforeSend={publicAnalyticsEvent} />
-          </>}
-          <Routes>
+function AppRoutes() {
+  const location = useLocation();
+  return <RouteBoundary key={location.pathname}><Suspense fallback={<div role="status" className="min-h-[60vh] flex items-center justify-center p-8">Caricamento della pagina…</div>}>
+<Routes>
           <Route path="/" element={<Index />} />
           <Route path="/chi-siamo" element={<ChiSiamo />} />
            <Route path="/associazione" element={<Associazione />} />
@@ -126,6 +124,22 @@ const App = () => (
           />
             <Route path="*" element={<NotFound />} />
           </Routes>
+  </Suspense></RouteBoundary>;
+}
+
+const App = () => (
+  <QueryClientProvider client={queryClient}>
+    <TooltipProvider>
+      <Toaster />
+      <Sonner />
+      <BrowserRouter>
+        <AuthProvider>
+          <ScrollToTop />
+          {import.meta.env.PROD && <>
+            <Analytics beforeSend={publicAnalyticsEvent} />
+            <SpeedInsights beforeSend={publicAnalyticsEvent} />
+          </>}
+          <AppRoutes />
         </AuthProvider>
       </BrowserRouter>
     </TooltipProvider>

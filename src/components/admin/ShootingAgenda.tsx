@@ -29,7 +29,7 @@ export default function ShootingAgenda({owner}:{owner:string}) {
   const returnFocus = useRef<HTMLElement | null>(null);
   const [dialog,setDialog] = useState<AgendaDialog | null>(null);
   const [busy,setBusy] = useState(false);
-  const query = useShootingAgenda(owner);
+  const query = useShootingAgenda(owner, panel === "Agenda" || panel === "Richieste");
   const data = query.data;
   const cache = useQueryClient();
   const calendarKey = ["shooting-calendar-status", owner];

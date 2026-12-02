@@ -1,19 +1,10 @@
 import { Link } from "react-router-dom";
-import { MessageCircle } from "lucide-react";
+import { futureFeatures } from "@/lib/future-features";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import PageMeta from "@/components/PageMeta";
 import { Button } from "@/components/ui/button";
 
-export const futureFeatures = [
-  {
-    path: "/community/social",
-    title: "Il social di Epocar",
-    icon: MessageCircle,
-    description: "Uno spazio interno per raccontare la tua passione, condividere foto e storie e conoscere altri appassionati.",
-    detail: "L’idea è partire da una bacheca per gli iscritti al sito, con post e commenti. Prima dell’apertura definiremo moderazione, regole di partecipazione e visibilità dei contenuti: il tuo profilo e il tuo garage restano privati.",
-  },
-];
 
 export default function Novita() {
   return <>

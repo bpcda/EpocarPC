@@ -33,14 +33,12 @@ export default function AddressAutocomplete({ value, onChange, placeholder = "Lu
         }
       );
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = await res.json();
-      const results: Suggestion[] = (data || []).map((item: any) => ({
-        display_name: item.display_name,
-      }));
+      const data: unknown = await res.json();
+      const results: Suggestion[] = Array.isArray(data) ? data.filter((item): item is Suggestion =>
+        typeof item === "object" && item !== null && "display_name" in item && typeof item.display_name === "string") : [];
       setSuggestions(results);
       setOpen(results.length > 0);
-    } catch (err) {
-      console.error("Address autocomplete error:", err);
+    } catch {
       setSuggestions([]);
     } finally {
       setLoading(false);

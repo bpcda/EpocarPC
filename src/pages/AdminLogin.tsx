@@ -1,3 +1,4 @@
+import { authErrorMessage } from "@/lib/auth-error";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/hooks/use-auth";
@@ -25,15 +26,13 @@ export default function AdminLogin() {
 
     try {
       const { data, error: authError } = await signIn(email, password);
-      console.log("[AdminLogin] signIn result:", { data: !!data?.session, error: authError?.message });
       if (authError) {
-        setError(authError.message);
+        setError(authErrorMessage(authError));
         setLoading(false);
         return;
       }
-    } catch (err: any) {
-      console.error("[AdminLogin] signIn exception:", err);
-      setError(err?.message || "Errore di connessione al server");
+    } catch (err: unknown) {
+      setError(authErrorMessage(err));
       setLoading(false);
     }
   };

@@ -44,7 +44,8 @@ export function bookingTotals(bookings: EventBooking[]) {
 }
 export function csvCell(value: unknown): string {
   let text = String(value ?? "");
-  if (/^[\s\u0000-\u001f]*[=+@-]/.test(text)) text = "'" + text;
+  const first = Array.from(text).find(char => char.charCodeAt(0) > 31 && !/\s/.test(char));
+  if (first && "=+@-".includes(first)) text = "'" + text;
   return `"${text.replace(/"/g, '""')}"`;
 }
 export function bookingsCsv(bookings: EventBooking[], vehicles = false) {

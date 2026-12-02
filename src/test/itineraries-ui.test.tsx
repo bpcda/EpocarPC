@@ -6,7 +6,7 @@ import Itinerari, { ItineraryDetail } from "@/pages/Itinerari";
 import AdminItineraryEditor from "@/pages/AdminItineraryEditor";
 import TesseraDigitale from "@/pages/TesseraDigitale";
 import { emptyItinerary, loadItinerary, saveItinerary, useItineraries } from "@/lib/itineraries";
-import { futureFeatures } from "@/pages/Novita";
+import { futureFeatures } from "@/lib/future-features";
 
 const auth = vi.hoisted(() => ({ user: null as null | { id: string } }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));

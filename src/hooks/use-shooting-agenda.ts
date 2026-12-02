@@ -13,6 +13,6 @@ async function agenda():Promise<Agenda> {
   return result.data;
 }
 
-export function useShootingAgenda(owner: string | undefined) {
-  return useQuery({ queryKey: ["shooting-agenda", owner], queryFn: agenda, enabled: !!owner, gcTime: 0, refetchInterval: 30_000, refetchIntervalInBackground: false, refetchOnWindowFocus: "always" });
+export function useShootingAgenda(owner: string | undefined, live = false) {
+  return useQuery({ queryKey: ["shooting-agenda", owner], queryFn: agenda, enabled: !!owner, gcTime: 0, refetchInterval: live ? 30_000 : false, refetchIntervalInBackground: false, refetchOnWindowFocus: "always" });
 }

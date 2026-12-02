@@ -11,7 +11,7 @@ it("aggiorna ogni 30 secondi e al ritorno, sospendendo il polling fuori vista", 
   api.rpc.mockResolvedValue({data:{evenings:[],slots:[],requests:[]}});
   const client = new QueryClient({defaultOptions:{queries:{retry:false}}});
   const wrapper = ({children}:PropsWithChildren) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
-  const view = renderHook(() => useShootingAgenda("admin"), {wrapper});
+  const view = renderHook(() => useShootingAgenda("admin", true), {wrapper});
   try {
     await act(async()=>{await vi.advanceTimersByTimeAsync(1);});
     expect(api.rpc).toHaveBeenCalledTimes(1);

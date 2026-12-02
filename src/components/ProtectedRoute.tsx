@@ -19,9 +19,11 @@ export default function ProtectedRoute({
   }
 
   const allowed = adminOnly ? isAdmin : canAccessDashboard;
-  if (!user || !allowed) {
+  if (!user) {
     return <Navigate to="/admin/login" replace />;
   }
+
+  if (!allowed) return <Navigate to="/account" replace />;
 
   return <>{children}</>;
 }

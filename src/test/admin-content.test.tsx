@@ -37,7 +37,8 @@ beforeEach(() => {
       select: () => query,
       eq: (field: string, value: string) => { if (field === "id") wantedId = value; return query; },
       limit: async () => ({ data: [], error: service.installed ? null : { code: "42703" } }),
-      order: async () => ({ data: table === "events" ? events : articles, error: service.failLoad ? { message: "private database detail" } : null }),
+      order: () => query,
+      range: async () => ({ data: table === "events" ? events : articles, error: service.failLoad ? { message: "private database detail" } : null }),
       maybeSingle: async () => ({ data: table === "events" ? events[0] : articles.find(row => row.id === wantedId), error: service.failLoad ? { message: "private database detail" } : null }),
       insert: (payload: unknown) => { mutation = true; service.write(table, payload); return query; },
       update: (payload: unknown) => { mutation = true; service.write(table, payload); return query; },
@@ -180,4 +181,9 @@ describe("editorial saves with a simulated service", () => {
     expect(screen.getByRole("button", { name: "Salva bozza" })).toBeDisabled();
     expect(service.write).not.toHaveBeenCalled();
   });
+});
+
+it("loads only the active dashboard list",async()=>{
+ show("/admin?tab=articles");await screen.findByRole("heading",{name:"La prossima uscita"});
+ expect(service.from).toHaveBeenCalledWith("articles");expect(service.from).not.toHaveBeenCalledWith("events");
 });

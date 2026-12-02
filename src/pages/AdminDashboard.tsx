@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { collectPages } from "@/lib/pagination";
+import { lazy, Suspense, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "@/hooks/use-auth";
@@ -10,14 +11,14 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { CalendarDays, Newspaper, Images, ClipboardList, Handshake, Users, ShieldCheck, Landmark, Plus, Pencil, Trash2, LogOut, ArrowUpRight, Search, RefreshCw } from "lucide-react";
-import ShootingAgenda from "@/components/admin/ShootingAgenda";
-import BenefitsTab from "@/components/admin/BenefitsTab";
-import ItinerariesTab from "@/components/admin/ItinerariesTab";
-import GalleryTab from "@/components/admin/GalleryTab";
-import RegistrationsTab from "@/components/admin/RegistrationsTab";
-import UsersTab from "@/components/admin/UsersTab";
-import RoleAuditTab from "@/components/admin/RoleAuditTab";
-import AssociationTab from "@/components/admin/AssociationTab";
+const ShootingAgenda = lazy(() => import("@/components/admin/ShootingAgenda"));
+const BenefitsTab = lazy(() => import("@/components/admin/BenefitsTab"));
+const ItinerariesTab = lazy(() => import("@/components/admin/ItinerariesTab"));
+const GalleryTab = lazy(() => import("@/components/admin/GalleryTab"));
+const RegistrationsTab = lazy(() => import("@/components/admin/RegistrationsTab"));
+const UsersTab = lazy(() => import("@/components/admin/UsersTab"));
+const RoleAuditTab = lazy(() => import("@/components/admin/RoleAuditTab"));
+const AssociationTab = lazy(() => import("@/components/admin/AssociationTab"));
 import { MEMBER_CARDS_OWNER_ID } from "../../setup/functions/member-card-management/owner";
 import { articleDate, articleState, type ArticleTiming } from "@/lib/article-publication";
 import { formatEventDate } from "@/lib/event-time";
@@ -54,15 +55,17 @@ export default function AdminDashboard() {
   const [pendingDelete, setPendingDelete] = useState<{ table: "events" | "articles"; id: string; title: string } | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState("");
-  const eventsQuery = useQuery({ queryKey: ["admin", "events", user?.id], enabled: !onlyTreasury, queryFn: async () => {
-    const { data, error } = await supabase.from("events").select("id,title,date,location,published,created_at").order("created_at", { ascending: false });
-    if (error) throw error;
-    return (data ?? []) as Event[];
+  const eventsQuery = useQuery({ queryKey: ["admin", "events", user?.id], enabled: !onlyTreasury && section.value === "events", staleTime: 60_000, queryFn: async () => {
+    return collectPages((from,to) => supabase.from("events").select("id,title,date,location,published,created_at").order("created_at",{ascending:false}).order("id").range(from,to));
   } });
-  const articlesQuery = useQuery({ queryKey: ["admin", "articles", user?.id], enabled: !onlyTreasury, refetchInterval: 60_000, queryFn: async () => {
-    const { data, error } = await supabase.from("articles").select("*").order("created_at", { ascending: false });
-    if (error) throw error;
-    return (data ?? []) as Article[];
+  const articlesQuery = useQuery({ queryKey: ["admin", "articles", user?.id], enabled: !onlyTreasury && section.value === "articles", staleTime: 60_000, queryFn: async () => {
+    return collectPages(async (from,to) => {
+      let result = await supabase.from("articles").select("id,title,published,created_at,published_at").order("created_at",{ascending:false}).order("id").range(from,to);
+      if (result.error && ["42703","PGRST204"].includes(result.error.code)) {
+        result = await supabase.from("articles").select("id,title,published,created_at").order("created_at",{ascending:false}).order("id").range(from,to) as typeof result;
+      }
+      return {data:result.data as unknown as Article[]|null,error:result.error};
+    });
   } });
   const events = eventsQuery.data ?? [];
   const articles = articlesQuery.data ?? [];
@@ -91,7 +94,7 @@ export default function AdminDashboard() {
     finally { setDeleting(false); }
   };
 
-  return <div className="min-h-screen bg-background">
+  return <div className="epocar-dashboard min-h-screen bg-background">
     <header className="bg-foreground text-primary-foreground">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-5 flex flex-wrap items-center justify-between gap-3">
         <div><p className="font-headline text-2xl tracking-wide">Epocar <span className="font-body text-xs uppercase tracking-widest ml-2">Gestione sito</span></p><p className="text-xs text-primary-foreground/80 mt-1 break-all">{user?.email}</p></div>
@@ -120,6 +123,7 @@ export default function AdminDashboard() {
             {contentTab && isAdmin && <Button className="min-h-11 w-full sm:w-auto" onClick={() => navigate(newsTab ? "/admin/articoli/nuovo" : "/admin/eventi/nuovo")}><Plus className="h-4 w-4 mr-2" />{newsTab ? "Nuova notizia" : "Nuovo evento"}</Button>}
           </div>
           {error && !pendingDelete && <p role="alert" className="mb-4 border border-destructive/40 bg-destructive/5 p-4 text-sm text-destructive">{error}</p>}
+          <Suspense fallback={<p role="status" className="py-6">Caricamento della sezione…</p>}>
           {contentTab && <TabsContent value={section.value} className="m-0">
             {!query.isError && !query.isPending && <dl className="grid grid-cols-3 gap-2 sm:gap-4 mb-6">
               {[{ label: "Totali", value: rows.length }, { label: "Bozze", value: drafts }, { label: newsTab ? "Programmate" : "Pubblicati", value: newsTab ? scheduled : rows.length - drafts }].map(stat => <div key={stat.label} className="border border-border bg-card px-3 sm:px-5 py-4"><dt className="text-xs text-muted-foreground break-words">{stat.label}</dt><dd className="font-headline text-3xl sm:text-4xl mt-2">{stat.value}</dd></div>)}
@@ -153,6 +157,7 @@ export default function AdminDashboard() {
           {isAdmin && user && <TabsContent value="shooting"><ShootingAgenda owner={user.id} /></TabsContent>}
           {isAdmin && <TabsContent value="users" className="m-0"><UsersTab /></TabsContent>}
           {isAdmin && <TabsContent value="role-audit" className="m-0"><RoleAuditTab /></TabsContent>}
+          </Suspense>
         </div>
       </Tabs>}
     </main>
