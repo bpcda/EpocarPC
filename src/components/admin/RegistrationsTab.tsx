@@ -1,4 +1,6 @@
-import { useEffect, useState } from "react";
+import { csvCell as csvEscape } from "@/lib/event-booking";
+import { collectPages } from "@/lib/pagination";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -77,13 +79,12 @@ async function openRegistrationFile(path: string) {
   window.open(data.signedUrl, "_blank", "noopener,noreferrer");
 }
 
-function csvEscape(v: string): string {
-  if (/[",\n]/.test(v)) return `"${v.replace(/"/g, '""')}"`;
-  return v;
-}
 
 export default function RegistrationsTab() {
   const { isAdmin } = useAuth();
+  const generation=useRef({value:0}).current;
+  const [error,setError]=useState("");
+  const [loading,setLoading]=useState(false);
   const [events, setEvents] = useState<EventOption[]>([]);
   const [selectedEvent, setSelectedEvent] = useState<string>("");
   const [regs, setRegs] = useState<Registration[]>([]);
@@ -91,28 +92,21 @@ export default function RegistrationsTab() {
   const [profilesByUser, setProfilesByUser] = useState<Record<string, ProfileInfo>>({});
 
   useEffect(() => {
-    supabase
-      .from("events")
-      .select("*")
-      .order("created_at", { ascending: false })
-      .then(({ data }) => {
-        if (data) {
-          const list = data as unknown as EventOption[];
-          setEvents(list);
-          if (list.length > 0 && !selectedEvent) setSelectedEvent(list[0].id);
-        }
-      });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    let active=true;
+    collectPages(async(from,to)=>{
+      let result=await supabase.from("events").select("id,title,form_fields,booking_settings").order("created_at",{ascending:false}).order("id").range(from,to);
+      if(result.error&&["42703","PGRST204"].includes(result.error.code))result=await supabase.from("events").select("id,title,form_fields").order("created_at",{ascending:false}).order("id").range(from,to) as typeof result;
+      return {data:result.data as unknown as EventOption[]|null,error:result.error};
+    }).then(list=>{if(active){setEvents(list);setSelectedEvent(previous=>previous||list[0]?.id||"");}})
+      .catch(()=>{if(active)setError("Elenco eventi non disponibile. Riapri la sezione per riprovare.");});
+    return ()=>{active=false;generation.value++;};
+  }, [generation]);
 
-  const fetchRegs = async (eventId: string) => {
-    const { data } = await supabase
-      .from("event_registrations")
-      .select("*")
-      .eq("event_id", eventId)
-      .order("created_at", { ascending: false });
-    const list = (data as unknown as Registration[]) || [];
-    setRegs(list);
+  const fetchRegs = useCallback(async (eventId: string) => {
+    const current=++generation.value;setLoading(true);setError("");
+    try {
+    const list = await collectPages((from,to) => supabase.from("event_registrations").select("*").eq("event_id",eventId).order("created_at",{ascending:false}).order("id").range(from,to)) as unknown as Registration[];
+    if(current!==generation.value)return;
 
     // Also pull vehicles referenced directly OR by any "vehicle" answer field
     const vehicleIds = new Set<string>();
@@ -124,25 +118,22 @@ export default function RegistrationsTab() {
     });
     const userIds = Array.from(new Set(list.map((r) => r.user_id).filter(Boolean) as string[]));
 
-    const [vRes, pRes] = await Promise.all([
-      vehicleIds.size
-        ? supabase.from("vehicles").select("id, type, brand, model, year, plate, user_id").in("id", Array.from(vehicleIds))
-        : Promise.resolve({ data: [] as VehicleInfo[] }),
-      userIds.length
-        ? supabase.from("profiles").select("user_id, first_name, last_name, phone").in("user_id", userIds)
-        : Promise.resolve({ data: [] as ProfileInfo[] }),
-    ]);
-    const vMap: Record<string, VehicleInfo> = {};
-    (vRes.data as VehicleInfo[] | null)?.forEach((v) => (vMap[v.id] = v));
-    setVehiclesById(vMap);
-    const pMap: Record<string, ProfileInfo> = {};
-    (pRes.data as ProfileInfo[] | null)?.forEach((p) => (pMap[p.user_id] = p));
-    setProfilesByUser(pMap);
-  };
+    const vRows:VehicleInfo[]=[],pRows:ProfileInfo[]=[];
+    const ids=Array.from(vehicleIds);
+    for(let i=0;i<ids.length;i+=100)vRows.push(...await collectPages((from,to)=>supabase.from("vehicles").select("id,type,brand,model,year,plate,user_id").in("id",ids.slice(i,i+100)).order("id").range(from,to)) as VehicleInfo[]);
+    for(let i=0;i<userIds.length;i+=100)pRows.push(...await collectPages((from,to)=>supabase.from("profiles").select("user_id,first_name,last_name,phone").in("user_id",userIds.slice(i,i+100)).order("user_id").range(from,to)) as ProfileInfo[]);
+    if(current!==generation.value)return;
+    setRegs(list);setVehiclesById(Object.fromEntries(vRows.map(v=>[v.id,v])));setProfilesByUser(Object.fromEntries(pRows.map(p=>[p.user_id,p])));
+    } catch {if(current===generation.value)setError("Iscrizioni non aggiornate. Verifica la connessione e riprova.");}
+    finally {if(current===generation.value)setLoading(false);}
+
+  }, [generation]);
 
   useEffect(() => {
-    if (selectedEvent) fetchRegs(selectedEvent);
-  }, [selectedEvent]);
+    setRegs([]);setVehiclesById({});setProfilesByUser({});
+    if (selectedEvent) void fetchRegs(selectedEvent);
+    return ()=>{generation.value++;};
+  }, [selectedEvent,fetchRegs,generation]);
 
   const currentEvent = events.find((e) => e.id === selectedEvent);
   const fields = (currentEvent?.form_fields as FormField[]) || [];
@@ -151,9 +142,11 @@ export default function RegistrationsTab() {
   );
 
   const handleDelete = async (id: string) => {
-    if (!confirm("Eliminare questa iscrizione?")) return;
-    await supabase.from("event_registrations").delete().eq("id", id);
-    fetchRegs(selectedEvent);
+    if (loading || !confirm("Eliminare questa iscrizione?")) return;
+    setLoading(true);
+    try {const result=await supabase.from("event_registrations").delete().eq("id",id).select("id").single();if(result.error)throw result.error;await fetchRegs(selectedEvent);}
+    catch {setError("Eliminazione non confermata. Aggiorna l’elenco prima di riprovare.");}
+    finally {setLoading(false);}
   };
 
   const nameFor = (r: Registration): string => {
@@ -177,7 +170,7 @@ export default function RegistrationsTab() {
   };
 
   const exportCsv = () => {
-    if (!currentEvent) return;
+    if (!currentEvent || loading || error) return;
     const headers = ["Data", "Nome", "Email", "Veicolo", ...nonVehicleFields.map((f) => f.label)];
     const rows = regs.map((r) => {
       const name = nameFor(r);
@@ -199,10 +192,10 @@ export default function RegistrationsTab() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         <div className="flex-1 max-w-md">
           <Select value={selectedEvent} onValueChange={setSelectedEvent}>
-            <SelectTrigger>
+            <SelectTrigger aria-label="Evento da consultare">
               <SelectValue placeholder="Seleziona un evento" />
             </SelectTrigger>
             <SelectContent>
@@ -212,7 +205,7 @@ export default function RegistrationsTab() {
             </SelectContent>
           </Select>
         </div>
-        <Button variant="outline" size="sm" onClick={exportCsv} disabled={regs.length === 0}>
+        <Button variant="outline" size="sm" onClick={exportCsv} disabled={regs.length === 0 || loading || !!error}>
           <Download className="h-4 w-4 mr-1" />
           Export CSV
         </Button>
@@ -220,9 +213,10 @@ export default function RegistrationsTab() {
       </div>
 
       {currentEvent && settingsFrom(currentEvent.booking_settings).enabled && <EventBookingsPanel key={selectedEvent} eventId={selectedEvent} />}
-      {regs.length === 0 ? (
+      {error && <div role="alert" className="border border-destructive/40 p-3"><p>{error}</p>{selectedEvent && <Button variant="outline" disabled={loading} onClick={()=>fetchRegs(selectedEvent)}>Riprova</Button>}</div>}
+      {loading ? <p role="status">Caricamento iscrizioni…</p> : regs.length === 0 ? (
         <p className="text-muted-foreground text-sm py-12 text-center">
-          Nessuna iscrizione per questo evento.
+          {error ? "Elenco non disponibile." : "Nessuna iscrizione per questo evento."}
         </p>
       ) : (
         <div className="border border-border bg-card overflow-x-auto">
@@ -242,14 +236,14 @@ export default function RegistrationsTab() {
             <TableBody>
               {regs.map((r) => (
                 <TableRow key={r.id}>
-                  <TableCell className="text-xs">
+                  <TableCell data-label="Data" className="text-xs">
                     {new Date(r.created_at).toLocaleString("it-IT")}
                   </TableCell>
-                  <TableCell>{nameFor(r)}</TableCell>
-                  <TableCell>{r.guest_email || "—"}</TableCell>
-                  <TableCell className="text-sm">{formatVehicle(vehicleFor(r))}</TableCell>
+                  <TableCell data-label="Nome">{nameFor(r)}</TableCell>
+                  <TableCell data-label="Email">{r.guest_email || "—"}</TableCell>
+                  <TableCell data-label="Veicolo" className="text-sm">{formatVehicle(vehicleFor(r))}</TableCell>
                   {nonVehicleFields.map((f) => (
-                    <TableCell key={f.id} className="text-sm">
+                    <TableCell data-label={f.label} key={f.id} className="text-sm">
                       {(() => {
                         const raw = r.answers?.[f.id]?.value;
                         if (f.type === "file_upload" && raw && typeof raw === "object") {
@@ -272,8 +266,8 @@ export default function RegistrationsTab() {
                     </TableCell>
                   ))}
                   {isAdmin && (
-                    <TableCell>
-                      <Button variant="ghost" size="icon" onClick={() => handleDelete(r.id)}>
+                    <TableCell data-label="Azioni">
+                      <Button variant="ghost" size="icon" disabled={loading || !!error} aria-label={`Elimina iscrizione di ${nameFor(r)}`} onClick={() => handleDelete(r.id)}>
                         <Trash2 className="h-4 w-4" />
                       </Button>
                     </TableCell>

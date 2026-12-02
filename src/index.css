@@ -109,3 +109,17 @@
     }
   }
 }
+
+/* Administrative lists keep the same reading order on small screens. */
+.epocar-dashboard :where(button, a[role="button"]) { min-height: 2.75rem; }
+.epocar-dashboard :where(input, select, textarea) { max-width: 100%; }
+.epocar-dashboard :where([role="alert"], [role="status"]) { overflow-wrap: anywhere; }
+@media (max-width: 767px) {
+  .epocar-dashboard table:has(td[data-label]) { display: block; width: 100%; }
+  .epocar-dashboard table:has(td[data-label]) thead { display: none; }
+  .epocar-dashboard table:has(td[data-label]) tbody { display: grid; gap: .75rem; }
+  .epocar-dashboard table:has(td[data-label]) tr { display: block; border: 1px solid hsl(var(--border)); background: hsl(var(--card)); padding: .5rem; }
+  .epocar-dashboard table:has(td[data-label]) td { display: block; white-space: normal; overflow-wrap: anywhere; padding: .5rem; }
+  .epocar-dashboard table:has(td[data-label]) td[data-label]::before { content: attr(data-label); display: block; font-size: .75rem; color: hsl(var(--muted-foreground)); margin-bottom: .25rem; }
+  .epocar-dashboard table:has(td[data-label]) td.hidden { display: none; }
+}

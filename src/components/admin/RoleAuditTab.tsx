@@ -27,6 +27,7 @@ const PAGE_SIZE = 50;
 
 export default function RoleAuditTab() {
   const [rows, setRows] = useState<AuditRow[]>([]);
+  const [error,setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
@@ -37,21 +38,21 @@ export default function RoleAuditTab() {
   );
 
   const fetchLog = async () => {
-    setLoading(true);
+    setLoading(true);setError("");
+    try {
     const { data, error } = await supabase.rpc("admin_list_role_audit", {
       _limit: PAGE_SIZE,
       _offset: (page - 1) * PAGE_SIZE,
     });
     if (error) {
-      toast({ title: "Errore", description: error.message, variant: "destructive" });
-      setRows([]);
-      setTotal(0);
+      throw new Error("unavailable");
     } else {
       const list = (data ?? []) as AuditRow[];
       setRows(list);
       setTotal(list[0]?.total_count ?? 0);
     }
-    setLoading(false);
+    } catch {setError("Storico non aggiornato. Verifica la connessione e riprova.");}
+    finally {setLoading(false);}
   };
 
   useEffect(() => {
@@ -67,10 +68,11 @@ export default function RoleAuditTab() {
         </h2>
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
           <ShieldAlert className="h-4 w-4" />
-          Registro immutabile — rimovibile solo via SQL dal sys admin.
+          Storico delle assegnazioni e delle revoche.
         </div>
       </div>
 
+      {error && <div role="alert" className="mb-4 border border-destructive/40 p-3"><p>{error}</p><Button variant="outline" onClick={fetchLog}>Riprova</Button></div>}
       <div className="border border-border bg-card">
         <Table>
           <TableHeader>
@@ -93,19 +95,19 @@ export default function RoleAuditTab() {
             ) : rows.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={6} className="text-center py-12 text-muted-foreground text-sm">
-                  Nessuna modifica registrata.
+                  {error ? "Storico non disponibile." : "Nessuna modifica registrata."}
                 </TableCell>
               </TableRow>
             ) : (
               rows.map((r) => (
                 <TableRow key={r.id}>
-                  <TableCell className="text-sm text-muted-foreground whitespace-nowrap">
+                  <TableCell data-label="Data" className="text-sm text-muted-foreground whitespace-nowrap">
                     {new Date(r.created_at).toLocaleString("it-IT", {
                       day: "2-digit", month: "short", year: "numeric",
                       hour: "2-digit", minute: "2-digit",
                     })}
                   </TableCell>
-                  <TableCell>
+                  <TableCell data-label="Azione">
                     <span
                       className={`text-xs uppercase tracking-wider px-2 py-1 border ${
                         r.action === "grant"
@@ -116,16 +118,16 @@ export default function RoleAuditTab() {
                       {r.action === "grant" ? "assegnato" : "revocato"}
                     </span>
                   </TableCell>
-                  <TableCell className="text-xs uppercase tracking-wider">{r.role}</TableCell>
-                  <TableCell className="text-sm">
+                  <TableCell data-label="Ruolo" className="text-xs uppercase tracking-wider">{r.role}</TableCell>
+                  <TableCell data-label="Utente modificato" className="text-sm">
                     <div className="font-medium">{r.target_name || "—"}</div>
                     <div className="text-xs text-muted-foreground">{r.target_email || r.target_user}</div>
                   </TableCell>
-                  <TableCell className="text-sm">
+                  <TableCell data-label="Modificato da" className="text-sm">
                     <div className="font-medium">{r.changed_by_name || "—"}</div>
                     <div className="text-xs text-muted-foreground">{r.changed_by_email || r.changed_by}</div>
                   </TableCell>
-                  <TableCell className="hidden md:table-cell text-xs text-muted-foreground">
+                  <TableCell data-label="Transizione" className="hidden md:table-cell text-xs text-muted-foreground">
                     {r.previous_state} → {r.new_state}
                   </TableCell>
                 </TableRow>

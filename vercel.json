@@ -1,6 +1,10 @@
 {
   "rewrites": [
     {
+      "source": "/media/gallery.json",
+      "destination": "/api/gallery"
+    },
+    {
       "source": "/articoli/quando-auto-diventa-epoca",
       "destination": "/index.html"
     },

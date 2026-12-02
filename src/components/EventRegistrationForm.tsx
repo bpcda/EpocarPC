@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
@@ -30,6 +30,8 @@ interface Vehicle {
 export default function EventRegistrationForm({ eventId, allowGuests, fields }: Props) {
   const auth = useAuth();
   const loginPath = `/auth?next=${encodeURIComponent(`/eventi/${eventId}/iscrizione`)}`;
+  const sending = useRef(false);
+  const [errorMessage,setErrorMessage] = useState("");
   const [values, setValues] = useState<Record<string, unknown>>({});
   const [guestName, setGuestName] = useState("");
   const [guestEmail, setGuestEmail] = useState("");
@@ -100,13 +102,17 @@ export default function EventRegistrationForm({ eventId, allowGuests, fields }: 
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (sending.current) return;
+    setErrorMessage("");
     const err = validate();
     if (err) {
+      setErrorMessage(err);
+      (e.currentTarget as HTMLFormElement).querySelector<HTMLElement>(":invalid")?.focus();
       toast({ title: "Compila il form", description: err, variant: "destructive" });
       return;
     }
-    setSubmitting(true);
-
+    sending.current=true;setSubmitting(true);
+    try {
     // Extract vehicle_id if a vehicle field is present
     const vehicleField = fields.find((f) => f.type === "vehicle");
     const vehicleId = vehicleField ? (values[vehicleField.id] as string) || null : null;
@@ -131,13 +137,16 @@ export default function EventRegistrationForm({ eventId, allowGuests, fields }: 
       const msg =
         error.code === "23505"
           ? "Risulti già iscritto a questo evento."
-          : error.message;
+          : "Invio non confermato. I dati compilati sono ancora qui; verifica la connessione e riprova.";
+      setErrorMessage(msg);
       toast({ title: "Errore", description: msg, variant: "destructive" });
       if (error.code === "23505") setDone(true);
       return;
     }
     setDone(true);
     toast({ title: "Iscrizione confermata", description: "Ci vediamo all'evento!" });
+    } catch {setErrorMessage("Invio non confermato. I dati compilati sono ancora qui; verifica l’iscrizione prima di riprovare.");}
+    finally {sending.current=false;setSubmitting(false);}
   };
 
   if (done) {
@@ -167,25 +176,24 @@ export default function EventRegistrationForm({ eventId, allowGuests, fields }: 
   const inputClass = "bg-primary-foreground/5 border-primary-foreground/30 text-primary-foreground placeholder:text-primary-foreground/40";
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4 border border-primary-foreground/30 p-6 bg-primary-foreground/5">
+    <form aria-busy={submitting} onSubmit={handleSubmit} className="space-y-4 border border-primary-foreground/30 p-6 bg-primary-foreground/5">
       <p className="font-headline text-2xl text-primary-foreground tracking-wider">ISCRIVITI</p>
+      {errorMessage && <p role="alert" className="border border-primary-foreground/30 p-3 text-primary-foreground">{errorMessage}</p>}
 
       {!auth.user && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          <Input
+          <Input aria-label="Nome e cognome"
             className={inputClass}
             placeholder="Nome e cognome *"
-            aria-label="Nome e cognome"
             autoComplete="name"
             required
             value={guestName}
             onChange={(e) => setGuestName(e.target.value)}
           />
-          <Input
+          <Input aria-label="Email"
             className={inputClass}
             type="email"
             placeholder="Email *"
-            aria-label="Email"
             autoComplete="email"
             required
             value={guestEmail}

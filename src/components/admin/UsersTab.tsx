@@ -40,6 +40,7 @@ const PAGE_SIZE = 20;
 export default function UsersTab() {
   const { user: currentUser } = useAuth();
   const [rows, setRows] = useState<UserRow[]>([]);
+  const [error,setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState("");
   const [debounced, setDebounced] = useState("");
@@ -67,22 +68,22 @@ export default function UsersTab() {
   }, [search]);
 
   const fetchUsers = async () => {
-    setLoading(true);
+    setLoading(true);setError("");
+    try {
     const { data, error } = await supabase.rpc("admin_list_users", {
       _search: debounced,
       _limit: PAGE_SIZE,
       _offset: (page - 1) * PAGE_SIZE,
     });
     if (error) {
-      toast({ title: "Errore", description: error.message, variant: "destructive" });
-      setRows([]);
-      setTotal(0);
+      throw new Error("unavailable");
     } else {
       const list = (data ?? []) as UserRow[];
       setRows(list);
       setTotal(list[0]?.total_count ?? 0);
     }
-    setLoading(false);
+    } catch {setError("Elenco non aggiornato. Verifica la connessione e riprova.");}
+    finally {setLoading(false);}
   };
 
   useEffect(() => {
@@ -115,11 +116,11 @@ export default function UsersTab() {
   return (
     <div>
       <div className="flex items-center justify-between mb-6 gap-4 flex-wrap">
-        <h2 className="text-lg font-headline font-medium text-foreground">Utenti</h2>
+
         <div className="relative w-full sm:w-80">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
-            placeholder="Cerca per nome o email…"
+            aria-label="Cerca utenti per nome o email" placeholder="Cerca per nome o email…"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="pl-9"
@@ -127,6 +128,7 @@ export default function UsersTab() {
         </div>
       </div>
 
+      {error && <div role="alert" className="mb-4 border border-destructive/40 p-3"><p>{error}</p><Button variant="outline" onClick={fetchUsers}>Riprova</Button></div>}
       <div className="border border-border bg-card">
         <Table>
           <TableHeader>
@@ -147,7 +149,7 @@ export default function UsersTab() {
             ) : rows.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={4} className="text-center py-12 text-muted-foreground text-sm">
-                  Nessun utente trovato.
+                  {error ? "Elenco non disponibile." : "Nessun utente trovato."}
                 </TableCell>
               </TableRow>
             ) : (
@@ -156,33 +158,33 @@ export default function UsersTab() {
                 const fullName = [r.first_name, r.last_name].filter(Boolean).join(" ") || "—";
                 return (
                   <TableRow key={r.user_id}>
-                    <TableCell className="font-medium">
+                    <TableCell data-label="Nome" className="font-medium">
                       {fullName}
                       {isSelf && (
                         <span className="ml-2 text-xs text-muted-foreground">(tu)</span>
                       )}
                     </TableCell>
-                    <TableCell className="text-muted-foreground text-sm">{r.email || "—"}</TableCell>
-                    <TableCell className="hidden md:table-cell text-muted-foreground text-sm">
+                    <TableCell data-label="Email" className="text-muted-foreground text-sm">{r.email || "—"}</TableCell>
+                    <TableCell data-label="Registrato" className="hidden md:table-cell text-muted-foreground text-sm">
                       {new Date(r.created_at).toLocaleDateString("it-IT", {
                         day: "numeric", month: "short", year: "numeric",
                       })}
                     </TableCell>
-                    <TableCell>
+                    <TableCell data-label="Ruoli">
                       <div className="space-y-2">
                         {([["Sistema", SYSTEM_ROLES, true], ["Socio", Object.entries(CATEGORY_ROLES), false], ["Consiglio", Object.entries(BOARD_ROLES), false]] as [string, [Role, string][], boolean][]).map(([group, list, lockSelf]) => {
                           const categoryTaken = group === "Socio" ? list.find(([role]) => r.roles.includes(role))?.[0] : undefined;
                           return <div key={group} className="flex gap-2 flex-wrap items-center">
                             <span className="text-[10px] uppercase text-muted-foreground w-16">{group}</span>
                             {list.map(([role, label]) => { const active = r.roles.includes(role); return <RoleToggle key={role} label={label.toLowerCase()} active={active}
-                              disabled={(lockSelf && isSelf && role === "admin") || (!!categoryTaken && categoryTaken !== role)}
+                              disabled={loading || !!error || (lockSelf && isSelf && role === "admin") || (!!categoryTaken && categoryTaken !== role)}
                               loading={updating === `${r.user_id}:${role}`}
                               onClick={() => setPending({ userId: r.user_id, role, grant: !active, label: fullName })} />; })}
                           </div>;
                         })}
                       </div>
                       {!isSelf && (
-                        <Button variant="ghost" size="sm" className="mt-2 h-7 px-2 text-xs text-destructive hover:text-destructive"
+                        <Button disabled={loading || !!error} variant="ghost" size="sm" className="mt-2 h-7 px-2 text-xs text-destructive hover:text-destructive"
                           onClick={() => setDeleting({ userId: r.user_id, label: fullName !== "—" ? fullName : r.email ?? "utente" })}>
                           <UserX className="h-3 w-3 mr-1" /> Elimina account portale
                         </Button>

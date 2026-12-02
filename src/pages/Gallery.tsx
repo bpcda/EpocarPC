@@ -1,3 +1,4 @@
+import { galleryPreview } from "@/lib/gallery-media";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import PageMeta from "@/components/PageMeta";
@@ -9,6 +10,7 @@ import { Button } from "@/components/ui/button";
 interface GalleryImage {
   id: string;
   image_url: string;
+  thumbnail_url?: string | null;
   alt_text: string | null;
   sort_order: number;
 }
@@ -21,9 +23,7 @@ const AUTO_PAGES_BEFORE_PROMPT = 5;  // after N auto pages, require a click
 const CACHE_KEY = "epocar:gallery:v2"; // bumped: now stores ETag per page
 const CACHE_TTL_MS = 5 * 60 * 1000;  // 5 minutes
 
-const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL as string;
-const SUPABASE_ANON = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string;
-const GALLERY_FN_URL = `${SUPABASE_URL}/functions/v1/gallery-list`;
+const GALLERY_FN_URL = "/media/gallery.json";
 
 type PageCacheEntry = {
   etag: string;
@@ -50,12 +50,6 @@ const writePageCache = (cache: PageCache) => {
   } catch { /* quota */ }
 };
 
-const getThumbUrl = (url: string, width = THUMB_WIDTH) => {
-  if (!url.includes("/storage/v1/object/public/")) return url;
-  const transformed = url.replace("/object/public/", "/render/image/public/");
-  const sep = transformed.includes("?") ? "&" : "?";
-  return `${transformed}${sep}width=${width}&quality=75&resize=contain`;
-};
 
 export default function Gallery() {
   const sentinelRef = useRef<HTMLDivElement>(null);
@@ -95,8 +89,6 @@ export default function Gallery() {
       const res = await fetch(`${GALLERY_FN_URL}?from=${from}&to=${to}`, {
         method: "GET",
         headers: {
-          apikey: SUPABASE_ANON,
-          Authorization: `Bearer ${SUPABASE_ANON}`,
           ...(cached?.etag ? { "If-None-Match": cached.etag } : {}),
         },
       });
@@ -225,7 +217,7 @@ export default function Gallery() {
                     className="group relative overflow-hidden bg-muted/30 p-0 border-0 aspect-square w-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-foreground"
                   >
                     <img
-                      src={getThumbUrl(img.image_url)}
+                      src={galleryPreview(img)}
                       alt={img.alt_text || `Foto Epocar ${idx + 1}`}
                       className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 motion-reduce:transition-none motion-reduce:transform-none group-hover:scale-105 select-none"
                       loading={idx < 4 ? "eager" : "lazy"}

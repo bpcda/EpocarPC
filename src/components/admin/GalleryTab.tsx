@@ -1,4 +1,6 @@
-import { useState, useEffect, useCallback } from "react";
+import { galleryPreview, galleryThumbnail } from "@/lib/gallery-media";
+import { collectPages } from "@/lib/pagination";
+import { useState, useRef, useEffect, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -13,6 +15,7 @@ import { Plus, Trash2, Upload, X, Image as ImageIcon, GripVertical, Search, Eye,
 interface GalleryImage {
   id: string;
   image_url: string;
+  thumbnail_url?: string | null;
   alt_text: string | null;
   sort_order: number;
   uploaded_by: string | null;
@@ -23,14 +26,6 @@ interface GalleryTabProps {
   userId?: string;
 }
 
-const THUMB_WIDTH = 300;
-const getThumbUrl = (url: string, width = THUMB_WIDTH) => {
-  if (!url.includes("/storage/v1/object/public/")) return url;
-  const transformed = url.replace("/object/public/", "/render/image/public/");
-  const sep = transformed.includes("?") ? "&" : "?";
-  return `${transformed}${sep}width=${width}&quality=60&resize=contain`;
-};
-
 const todayISO = () => new Date().toISOString().slice(0, 10);
 const daysAgoISO = (n: number) => {
   const d = new Date();
@@ -39,6 +34,9 @@ const daysAgoISO = (n: number) => {
 };
 
 export default function GalleryTab({ userId }: GalleryTabProps) {
+  const uploadKeys = useRef(new WeakMap<File,string>());
+  const [message,setMessage] = useState("");
+  const [error,setError] = useState("");
   const [images, setImages] = useState<GalleryImage[]>([]);
   const [totalCount, setTotalCount] = useState<number | null>(null);
   const [rangeFrom, setRangeFrom] = useState<string>(daysAgoISO(30));
@@ -54,28 +52,29 @@ export default function GalleryTab({ userId }: GalleryTabProps) {
 
   // Only ask for the row count — no image URLs, no bucket reads.
   const fetchCount = async () => {
-    const { count } = await supabase
+    const { count, error } = await supabase
       .from("gallery_images")
       .select("id", { count: "exact", head: true });
+    if (error) {setError("Conteggio non disponibile. Riprova.");return;}
     setTotalCount(count ?? 0);
   };
 
   // Fetch only rows whose created_at falls inside the requested window.
   const fetchRange = async () => {
     if (!rangeFrom || !rangeTo) return;
+    if(rangeFrom>rangeTo){setError("La data iniziale deve precedere quella finale.");return;}
     setRangeLoading(true);
     const fromISO = new Date(`${rangeFrom}T00:00:00`).toISOString();
     const toISO = new Date(`${rangeTo}T23:59:59.999`).toISOString();
-    const { data } = await supabase
-      .from("gallery_images")
-      .select("id, image_url, alt_text, sort_order, uploaded_by, created_at")
-      .gte("created_at", fromISO)
-      .lte("created_at", toISO)
-      .order("created_at", { ascending: false })
-      .limit(200);
-    setImages((data as GalleryImage[]) || []);
-    setRevealed(true);
-    setRangeLoading(false);
+    setError("");
+    try {
+      const data = await collectPages((from,to) => supabase.from("gallery_images")
+        .select("id,image_url,thumbnail_url,alt_text,sort_order,uploaded_by,created_at")
+        .gte("created_at",fromISO).lte("created_at",toISO).order("created_at",{ascending:false}).order("id").range(from,to));
+      setImages(data as unknown as GalleryImage[]);setRevealed(true);
+    } catch {setError("Immagini non disponibili. Verifica la connessione e riprova.");}
+    finally {setRangeLoading(false);}
+
   };
 
   useEffect(() => { fetchCount(); }, []);
@@ -94,80 +93,91 @@ export default function GalleryTab({ userId }: GalleryTabProps) {
   }, []);
 
   const removeFile = (index: number) => {
+    URL.revokeObjectURL(previews[index]);
     setFiles(prev => prev.filter((_, i) => i !== index));
     setPreviews(prev => prev.filter((_, i) => i !== index));
   };
 
+  // Per-file UUIDs make retries safe without requiring Storage UPDATE permissions.
+  const alreadyUploaded = (error: unknown) => typeof error === "object" && error !== null &&
+    (("status" in error && error.status === 409) || ("statusCode" in error && String(error.statusCode) === "409"));
   const uploadAndSave = async () => {
-    setLoading(true);
-    // Ask the DB for the current max sort_order (metadata only, no bucket hit)
-    const { data: last } = await supabase
-      .from("gallery_images")
-      .select("sort_order")
-      .order("sort_order", { ascending: false })
-      .limit(1);
-    const maxOrder = last?.[0]?.sort_order ?? -1;
-
-    for (let i = 0; i < files.length; i++) {
-      const file = files[i];
-      const ext = file.name.split(".").pop();
-      const fileName = `${crypto.randomUUID()}.${ext}`;
-
-      const { error } = await supabase.storage
-        .from("gallery")
-        .upload(fileName, file, { contentType: file.type });
-
-      if (error) { console.error("Upload error:", error); continue; }
-
-      const { data: urlData } = supabase.storage.from("gallery").getPublicUrl(fileName);
-
-      await supabase.from("gallery_images").insert({
-        image_url: urlData.publicUrl,
-        alt_text: altText || null,
-        sort_order: maxOrder + 1 + i,
-        uploaded_by: userId || null,
-      });
+    if (loading) return;
+    setLoading(true);setError("");setMessage("");
+    const uploaded: number[] = [];
+    try {
+      const {data:last,error:lastError} = await supabase.from("gallery_images").select("sort_order").order("sort_order",{ascending:false}).limit(1);
+      if (lastError) throw new Error("unavailable");
+      for (let i=0;i<files.length;i++) {
+        const file=files[i], ext=file.name.split(".").pop()?.toLowerCase().replace(/[^a-z0-9]/g,"") || "img";
+        const folder = uploadKeys.current.get(file) ?? crypto.randomUUID();uploadKeys.current.set(file,folder);
+        const existing=await supabase.from("gallery_images").select("id").eq("id",folder).maybeSingle();
+        if(existing.error)throw new Error("unavailable");
+        if(existing.data){uploaded.push(i);continue;}
+        const original = `${folder}/original.${ext}`, thumbnail = `${folder}/thumb.webp`;
+        const thumb = await galleryThumbnail(file).catch(()=>{throw new Error("image_format");});
+        const first=await supabase.storage.from("gallery").upload(original,file,{contentType:file.type,cacheControl:"300"});
+        if(first.error && !alreadyUploaded(first.error)) throw new Error("upload");
+        const second=await supabase.storage.from("gallery").upload(thumbnail,thumb,{contentType:thumb.type,cacheControl:"300"});
+        if(second.error && !alreadyUploaded(second.error)) throw new Error("upload");
+        const image_url=supabase.storage.from("gallery").getPublicUrl(original).data.publicUrl;
+        const thumbnail_url=supabase.storage.from("gallery").getPublicUrl(thumbnail).data.publicUrl;
+        const result=await supabase.from("gallery_images").insert({id:folder,image_url,thumbnail_url,alt_text:altText||null,sort_order:(last?.[0]?.sort_order??-1)+1+i,uploaded_by:userId||null} as never);
+        if(result.error) {
+          // An uncertain metadata write must be checked before removing files or retrying.
+          const check=await supabase.from("gallery_images").select("id").eq("id",folder).maybeSingle();
+          if(check.error) throw new Error("uncertain");
+          if(!check.data)throw new Error("uncertain");
+        }
+        uploaded.push(i);
+      }
+      setMessage(`${uploaded.length} immagini caricate. Le anteprime pubbliche si aggiornano entro 5 minuti.`);
+      setAltText("");setDialogOpen(false);
+    } catch(cause) {setError(cause instanceof Error && cause.message === "image_format" ? "Questa immagine non è leggibile dal browser. Prova una copia JPG, PNG o WebP; i file selezionati restano qui." : "Caricamento non completato. I file non confermati restano selezionati; verifica l’elenco prima di riprovare.");}
+    finally {
+      uploaded.forEach(i=>URL.revokeObjectURL(previews[i]));
+      setFiles(previous=>previous.filter((_,i)=>!uploaded.includes(i)));setPreviews(previous=>previous.filter((_,i)=>!uploaded.includes(i)));
+      setLoading(false);void fetchCount();if(revealed)void fetchRange();
     }
-
-    setFiles([]);
-    setPreviews([]);
-    setAltText("");
-    setDialogOpen(false);
-    setLoading(false);
-    fetchCount();
-    if (revealed) fetchRange();
   };
 
   const handleDelete = async (img: GalleryImage) => {
     if (!confirm("Eliminare questa immagine dalla gallery?")) return;
-    // Extract filename from URL
-    const parts = img.image_url.split("/");
-    const fileName = parts[parts.length - 1];
-    if (img.image_url.includes("/storage/v1/object/public/gallery/")) {
-      await supabase.storage.from("gallery").remove([fileName]);
-    }
-    await supabase.from("gallery_images").delete().eq("id", img.id);
-    setImages((prev) => prev.filter((x) => x.id !== img.id));
-    fetchCount();
+    setLoading(true);setError("");setMessage("");
+    try {
+      const result=await supabase.from("gallery_images").delete().eq("id",img.id).select("id").single();
+      if(result.error)throw new Error("delete");
+      setImages(previous=>previous.filter(row=>row.id!==img.id));
+      const paths=[img.image_url,img.thumbnail_url].filter((value):value is string=>!!value).flatMap(value=>{
+        try {const url=new URL(value);const base=new URL(import.meta.env.VITE_SUPABASE_URL);const prefix="/storage/v1/object/public/gallery/";return url.origin===base.origin&&url.pathname.startsWith(prefix)?[decodeURIComponent(url.pathname.slice(prefix.length))]:[];}catch{return [];}
+      });
+      const removed=paths.length?await supabase.storage.from("gallery").remove(paths):{error:null};
+      setMessage(removed.error?"Immagine ritirata. Alcuni file richiedono una verifica della pulizia.":"Immagine ritirata. Le anteprime già caricate possono restare visibili fino al prossimo aggiornamento.");
+      void fetchCount();
+    }catch{setError("Eliminazione non confermata. Aggiorna l’elenco prima di riprovare.");}
+    finally{setLoading(false);}
+
   };
 
   return (
     <>
-      <div className="flex items-center justify-between mb-6">
-        <h2 className="text-lg font-headline font-medium text-foreground">Gallery</h2>
+      {message && <p role="status" className="mb-4 border-l-2 border-primary pl-3">{message}</p>}
+      {error && <p role="alert" className="mb-4 border border-destructive/40 p-3">{error}</p>}
+      <div className="flex flex-wrap gap-3 items-center justify-between mb-6">
         <Dialog open={dialogOpen} onOpenChange={(open) => {
+          if(loading)return;
           setDialogOpen(open);
-          if (!open) { setFiles([]); setPreviews([]); setAltText(""); }
+          if (!open) { previews.forEach(url=>URL.revokeObjectURL(url)); setFiles([]); setPreviews([]); setAltText(""); }
         }}>
           <DialogTrigger asChild>
             <Button size="sm"><Plus className="h-4 w-4 mr-1" />Aggiungi immagini</Button>
           </DialogTrigger>
-          <DialogContent className="max-w-lg max-h-[90vh] flex flex-col" onDragOver={(e) => e.preventDefault()} onDrop={(e) => e.preventDefault()}>
+          <DialogContent className="max-w-lg w-[calc(100%-1rem)] max-h-[90dvh] flex flex-col" onDragOver={(e) => e.preventDefault()} onDrop={(e) => e.preventDefault()}>
             <DialogHeader>
               <DialogTitle className="font-headline">Carica immagini</DialogTitle>
             </DialogHeader>
             <div className="space-y-4 mt-2 overflow-y-auto flex-1 pr-1">
-              <div
+              <div role="button" tabIndex={0} aria-label="Seleziona immagini per la gallery" onKeyDown={event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();event.currentTarget.click();}}}
                 onDrop={handleDrop}
                 onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
                 onDragLeave={() => setDragging(false)}
@@ -201,7 +211,7 @@ export default function GalleryTab({ userId }: GalleryTabProps) {
                       <img src={p} alt="" className="w-full h-24 object-cover" />
                       <button
                         type="button"
-                        onClick={() => removeFile(i)}
+                        aria-label={`Rimuovi ${files[i]?.name || "immagine"}`} onClick={() => removeFile(i)}
                         className="absolute top-1 right-1 bg-foreground/70 text-background rounded-full p-0.5 hover:bg-foreground"
                       >
                         <X className="h-3 w-3" />
@@ -212,11 +222,13 @@ export default function GalleryTab({ userId }: GalleryTabProps) {
               )}
 
               <Input
-                placeholder="Testo alternativo (opzionale)"
+                aria-label="Testo alternativo" placeholder="Testo alternativo (opzionale)"
                 value={altText}
                 onChange={(e) => setAltText(e.target.value)}
               />
 
+              {error && <p role="alert" className="text-sm">{error}</p>}
+              {files.length>0 && <p className="text-sm text-muted-foreground">{(files.reduce((sum,file)=>sum+file.size,0)/1024/1024).toFixed(1)} MB di foto selezionate.</p>}
               <Button className="w-full" onClick={uploadAndSave} disabled={files.length === 0 || loading}>
                 {loading ? "Caricamento..." : `Carica ${files.length} immagin${files.length === 1 ? "e" : "i"}`}
               </Button>
@@ -253,11 +265,11 @@ export default function GalleryTab({ userId }: GalleryTabProps) {
         <div className="flex items-end gap-2 flex-wrap">
           <div className="flex flex-col">
             <label className="text-xs uppercase tracking-wider text-muted-foreground mb-1">Dal</label>
-            <Input type="date" value={rangeFrom} max={rangeTo} onChange={(e) => setRangeFrom(e.target.value)} className="w-44" />
+            <Input type="date" aria-label="Immagini dal" value={rangeFrom} max={rangeTo} onChange={(e) => setRangeFrom(e.target.value)} className="w-44" />
           </div>
           <div className="flex flex-col">
             <label className="text-xs uppercase tracking-wider text-muted-foreground mb-1">Al</label>
-            <Input type="date" value={rangeTo} min={rangeFrom} max={todayISO()} onChange={(e) => setRangeTo(e.target.value)} className="w-44" />
+            <Input type="date" aria-label="Immagini al" value={rangeTo} min={rangeFrom} max={todayISO()} onChange={(e) => setRangeTo(e.target.value)} className="w-44" />
           </div>
           <Button size="sm" onClick={fetchRange} disabled={rangeLoading || !rangeFrom || !rangeTo}>
             {rangeLoading ? (
@@ -281,7 +293,7 @@ export default function GalleryTab({ userId }: GalleryTabProps) {
           {images.map((img) => (
             <div key={img.id} className="group relative rounded-md overflow-hidden border border-border aspect-square">
               <img
-                src={getThumbUrl(img.image_url)}
+                src={galleryPreview(img)}
                 alt={img.alt_text || ""}
                 loading="lazy"
                 decoding="async"
@@ -291,7 +303,7 @@ export default function GalleryTab({ userId }: GalleryTabProps) {
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="opacity-0 group-hover:opacity-100 text-background hover:text-background hover:bg-destructive/80"
+                  disabled={loading} aria-label={`Elimina ${img.alt_text || "immagine"}`} className="opacity-100 text-background hover:text-background hover:bg-destructive/80"
                   onClick={() => handleDelete(img)}
                 >
                   <Trash2 className="h-5 w-5" />
