@@ -52,7 +52,8 @@ it("enforces scoped photography, reservations, revisions, private deliveries and
   const data={actor:photographer,day:"2026-12-03",batch:randomUUID(),filename:"IMG_001.jpg",sha256:"a".repeat(64),bytes:1000,mime:"image/jpeg",free_bytes:2000000000,min_free_bytes:1000000};
   expect(()=>service("reserve",data)).toThrow();
   expect(()=>service("configure",{...configured,backup_verified_at:null})).toThrow();
-  service("configure",configured);
+  const waiver=readFileSync("setup/shooting-media-v2.sql","utf8");sql(waiver);sql(waiver);
+  service("configure",{...configured,backup_verified_at:null});
   const file=JSON.parse(service("reserve",data)),id=file.id;
   expect(JSON.parse(service("reserve",data)).id).toBe(id);
   expect(()=>service("reserve",{...data,actor:other,sha256:"b".repeat(64)})).toThrow();

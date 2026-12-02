@@ -66,7 +66,7 @@ test("public images are resolved from a live gallery entry and unknown entries s
  assert.equal((await fetch(f.endpoint+"/public/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/full")).status,404);
  assert.equal((await fetch(f.endpoint+"/private/"+ID+"/full")).status,404);
 });
-test("preflight leaves uploads disabled without external backup/capacity evidence",async()=>{
+test("preflight leaves uploads disabled without capacity evidence",async()=>{
  const state=await preflight({MEDIA_DATA_DIR:tmpdir(),MEDIA_UPLOADS_ENABLED:"true",MEDIA_QUOTA_BYTES:"1000",MEDIA_MIN_FREE_BYTES:"0"});
  assert.equal(state.enabled,false);assert.equal(state.backup_verified,false);assert.equal(state.capacity_verified,false);
 });
@@ -79,4 +79,9 @@ test("publication cannot start while the worker is claiming an image job",async 
  assert.equal(response.status,409);assert.equal((await response.json()).error,"retry_later");
  assert.ok(!f.calls.some(([name])=>name==="shooting_media_publication_begin"));
  f.release();await running;
+});
+
+test("explicit temporary-archive policy allows uploads without a backup attestation",async()=>{
+ const state=await preflight({MEDIA_DATA_DIR:tmpdir(),MEDIA_UPLOADS_ENABLED:"true",MEDIA_QUOTA_BYTES:"1000",MEDIA_MIN_FREE_BYTES:"0",MEDIA_CAPACITY_VERIFIED_AT:new Date().toISOString()});
+ assert.equal(state.enabled,true);assert.equal(state.backup_verified,false);
 });

@@ -45,7 +45,7 @@ export async function createMediaService(env,{store:providedStore,service:provid
  const counters=new Map();
  async function room() {
   const current=await check();
-  if(!capacity.enabled||!current.capacity_verified||!current.backup_verified||current.disk_free_bytes<current.min_free_bytes)throw fail("uploads_disabled");
+  if(!capacity.enabled||!current.capacity_verified||current.disk_free_bytes<current.min_free_bytes)throw fail("uploads_disabled");
   return current;
  }
  async function authenticate(req){

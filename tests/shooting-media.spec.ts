@@ -90,7 +90,7 @@ test("admin must inspect and verify each photo before publishing; withdrawal rem
 test("preflight gate disables file selection and keyboard can reach filters",async({page})=>{
  await fixture(page,{enabled:false});await page.goto("/shooting/foto");
  await expect(page.getByRole("button",{name:"Scegli le foto",exact:true})).toBeDisabled();
- await expect(page.getByText(/dopo la verifica di spazio e backup/)).toBeVisible();
+ await expect(page.getByText(/dopo la verifica dello spazio disponibile/)).toBeVisible();
  await page.getByLabel("Nome del file").focus();await page.keyboard.press("Tab");await expect(page.getByRole("combobox",{name:"Stato",exact:true})).toBeFocused();
 });
 

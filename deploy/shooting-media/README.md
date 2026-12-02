@@ -1,3 +1,11 @@
+## Decisione aggiornata del proprietario — 2 dicembre 2026
+
+Archivio temporaneo senza backup, per scelta esplicita del proprietario. Applicare anche
+setup/shooting-media-v2.sql: rimuove soltanto il requisito di backup. Lasciare
+MEDIA_BACKUP_VERIFIED_AT vuoto. Restano obbligatori controllo dello spazio, quota e
+MEDIA_CAPACITY_VERIFIED_AT reale. La gallery non viene rimossa.
+Le indicazioni precedenti sul backup obbligatorio riportate sotto sono superate da questa decisione.
+
 # Archivio fotografico EPOCAR
 
 Risorsa dedicata nel progetto Coolify **EpocarPC** b51m2xv0i8hcc2wlpjw17g2v.

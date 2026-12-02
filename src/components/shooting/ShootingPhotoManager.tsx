@@ -154,7 +154,7 @@ export default function ShootingPhotoManager({initialDay=""}:{initialDay?:string
   <div className="border bg-card p-4 text-sm">
    <p>{ctx.settings.quota_bytes?"Spazio impegnato: "+fileSize(ctx.settings.reserved_bytes)+" su "+fileSize(ctx.settings.quota_bytes)+" ("+occupancy+"%).":"Archivio in preparazione."}</p>
    {occupancy>=70&&<p role="status" className="mt-1 font-semibold">Spazio oltre la soglia di attenzione: verifica i prossimi caricamenti.</p>}
-   {!ctx.settings.enabled&&<p className="mt-1">I nuovi caricamenti saranno abilitati dopo la verifica di spazio e backup. Le consegne esistenti restano disponibili.</p>}
+   {!ctx.settings.enabled&&<p className="mt-1">I nuovi caricamenti saranno abilitati dopo la verifica dello spazio disponibile. Le consegne esistenti restano disponibili.</p>}
   </div>
   <div className="border-2 border-dashed bg-card p-5 text-center" onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();void addFiles(e.dataTransfer.files);}}>
    <UploadCloud className="mx-auto mb-2 h-8 w-8 text-primary" aria-hidden="true"/>
