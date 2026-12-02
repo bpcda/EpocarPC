@@ -14,5 +14,5 @@ async function agenda():Promise<Agenda> {
 }
 
 export function useShootingAgenda(owner: string | undefined) {
-  return useQuery({ queryKey: ["shooting-agenda", owner], queryFn: agenda, enabled: !!owner, gcTime: 0 });
+  return useQuery({ queryKey: ["shooting-agenda", owner], queryFn: agenda, enabled: !!owner, gcTime: 0, refetchInterval: 30_000, refetchIntervalInBackground: false, refetchOnWindowFocus: "always" });
 }

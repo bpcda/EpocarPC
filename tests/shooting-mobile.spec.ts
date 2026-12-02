@@ -166,6 +166,7 @@ test("il foglio stampa solo veicoli confermati della serata e la scelta immagini
   await page.getByRole("button", { name: "Salva impostazioni" }).click();
   await expect.poll(() => settingsSaved).toBe(true);
   await page.getByRole("button", { name: "Shooting · Agenda" }).click();
+  await page.getByText("Calendario e sincronizzazione").click();
   await expect(page.getByRole("link", { name: /Prepara evento in Google Calendar/ })).toHaveAttribute("href", /dates=20261203T183000%2F20261203T185000/);
   await page.getByRole("button", { name: "Shooting · Gallery" }).click();
   await expect(page.getByRole("heading", { name: "Prepara uno scatto" })).toBeVisible();
@@ -229,6 +230,7 @@ for(const width of [393,1440]) test(`shooting export · PDF ed Excel · ${width}
   await route.fulfill({json});
  });
  await page.goto("/admin?tab=shooting");
+ await page.getByRole("button",{name:"Esporta",exact:true}).click();
  await expect(page.getByRole("button",{name:"Esporta Excel",exact:true})).toBeVisible();
  const excelEvent=page.waitForEvent("download");await page.getByRole("button",{name:"Esporta Excel",exact:true}).click();
  const excel=await excelEvent;expect(excel.suggestedFilename()).toBe("Epocar_Shooting_tutte-le-serate_tutti.xlsx");
@@ -242,4 +244,60 @@ for(const width of [393,1440]) test(`shooting export · PDF ed Excel · ${width}
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
  await mkdir("work/shooting-export-preview",{recursive:true});
  await page.getByRole("group",{name:"Esporta prenotazioni shooting",exact:true}).screenshot({path:`work/shooting-export-preview/controls-${width}.png`});
+});
+
+for(const width of [390,768,1440]) test(`agenda per slot · ${width}px`, async({page})=>{
+ await page.setViewportSize({width,height:1000});
+ const session=syntheticSession();
+ await page.addInitScript(value=>localStorage.setItem("sb-shooting-auth-token",JSON.stringify(value)),session);
+ const day="2026-12-03",otherDay="2026-12-17";
+ const slots=[{id:"s1",day,starts:"18:30:00",duration_minutes:20,capacity:3},{id:"s2",day,starts:"18:50:00",duration_minutes:20,capacity:1},{id:"s3",day,starts:"19:10:00",duration_minutes:20,capacity:0},{id:"s4",day,starts:"19:30:00",duration_minutes:20,capacity:2},{id:"s5",day:otherDay,starts:"18:30:00",duration_minutes:20,capacity:2}];
+ const row={id:"r1",day,assigned_day:day,slot_id:"s1",state:"confirmed",kind:"auto",brand:"Fiat",model:"500",first_name:"Mario",last_name:"Demo",email:"synthetic@example.invalid",phone:"",revision:0,delivery_state:"sent",notes:"Solo una nota di prova",preferred:"18:30:00",appointment:"Appuntamento sintetico",image_permission:false};
+ const requests=[row,{...row,id:"r2",slot_id:"s2",manual:true,phone:"3331234567",first_name:"Anna",model:"Panda"},{...row,id:"r3",slot_id:null,assigned_day:null,state:"pending",first_name:"Carlo",model:"Punto"}];
+ let reads=0,plateReads=0;
+ await page.route("https://shooting.invalid/**",async route=>{
+  const path=new URL(route.request().url()).pathname;let json:unknown=[];
+  if(path==="/auth/v1/user")json=session.user;
+  if(path.endsWith("/user_roles"))json=[{role:"admin"}];
+  if(path.endsWith("/shooting_calendar_status"))json=0;
+  if(path.endsWith("/shooting_agenda")){reads++;json={evenings:[{day,meeting_place:"Piazza Test",accepting:true},{day:otherDay,meeting_place:"Piazza Test"}],slots,requests};}
+  if(path.endsWith("/shooting_plate")){plateReads++;json="AB123CD";}
+  if(path.endsWith("/shooting_schedule")){
+   const args=route.request().postDataJSON();expect(args.p_id).toBe("r3");expect(args.p_slot).toBe("s5");
+   Object.assign(requests[2],{slot_id:"s5",assigned_day:otherDay,state:"confirmed",revision:1});json=null;
+  }
+  if(path==="/functions/v1/shooting-calendar")json={state:"synced"};
+  await route.fulfill({json});
+ });
+ await page.goto("/admin?tab=shooting");
+ await expect(page.getByRole("button",{name:"Shooting · Agenda"})).toHaveAttribute("aria-pressed","true");
+ const partial=page.getByRole("article",{name:"Slot 18:30–18:50"});
+ const full=page.getByRole("article",{name:"Slot 18:50–19:10"});
+ const zero=page.getByRole("article",{name:"Slot 19:10–19:30"});
+ await expect(partial).toContainText("2 posti liberi");await expect(full).toContainText("Completo");await expect(zero).toContainText("Non disponibile");
+ expect(plateReads).toBe(0);
+ const boxes=await page.getByRole("region",{name:"Slot della serata"}).locator("article").evaluateAll(nodes=>nodes.map(node=>({x:node.getBoundingClientRect().x,y:node.getBoundingClientRect().y})));
+ if(width===1440){expect(boxes[0].y).toBe(boxes[1].y);expect(boxes[1].y).toBe(boxes[2].y);expect(boxes[0].x).toBeLessThan(boxes[1].x);}
+ else {expect(boxes[0].y).toBeLessThan(boxes[1].y);await expect(partial.getByRole("button",{name:"Dettagli Mario Demo Fiat 500"})).toBeHidden();await partial.getByRole("button",{name:"Prenotazioni e azioni"}).click();}
+ await partial.getByRole("button",{name:"Dettagli Mario Demo Fiat 500"}).click();
+ const dialog=page.getByRole("dialog");await expect(dialog).toContainText("Solo una nota di prova");expect(plateReads).toBe(0);
+ await dialog.getByText("Dati per l’accesso").click();await dialog.getByRole("button",{name:"Mostra targa per accesso"}).click();await expect(dialog.getByRole("button",{name:"AB123CD · Nascondi"})).toBeVisible();expect(plateReads).toBe(1);
+ await expect(dialog.getByLabel("Assegna appuntamento").locator('option[value="s2"]')).toHaveJSProperty("disabled",true);
+ await page.keyboard.press("Escape");await expect(dialog).toBeHidden();await expect(partial.getByRole("button",{name:"Dettagli Mario Demo Fiat 500"})).toBeFocused();
+ await partial.getByRole("button",{name:"Prenotazione manuale",exact:true}).click();await expect(dialog.getByLabel("Slot da riservare")).toHaveValue("s1");
+ expect(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);await page.keyboard.press("Escape");
+ if(width<1024)await full.getByRole("button",{name:"Prenotazioni e azioni"}).click();
+ await expect(full.getByRole("button",{name:"Prenotazione manuale",exact:true})).toBeDisabled();
+ await page.getByRole("button",{name:"Shooting · Richieste"}).click();await expect(page.getByRole("combobox",{name:"Stato",exact:true})).toHaveValue("pending");
+ await page.getByRole("button",{name:"Dettagli Carlo Demo Fiat Punto"}).click();
+ await dialog.getByLabel("Assegna appuntamento").selectOption("s5");await dialog.getByRole("button",{name:"Conferma appuntamento"}).click();await expect(dialog).toBeHidden();
+ await expect(page.getByText("Nessuna richiesta con questi filtri.")).toBeVisible();
+ await page.getByRole("combobox",{name:"Serata",exact:true}).selectOption(otherDay);await page.getByRole("button",{name:"Shooting · Agenda"}).click();
+ if(width<1024)await page.getByRole("button",{name:"Prenotazioni e azioni"}).click();
+ await expect(page.getByRole("button",{name:"Dettagli Carlo Demo Fiat Punto"})).toBeVisible();
+ await page.getByRole("combobox",{name:"Serata",exact:true}).selectOption(day);
+ await expect(page.getByRole("article",{name:"Slot 18:30–18:50"})).toBeVisible();
+ await expect.poll(()=>reads).toBeGreaterThanOrEqual(2);
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
+ await mkdir("work/shooting-agenda-preview",{recursive:true});await page.screenshot({path:`work/shooting-agenda-preview/agenda-${width}.png`,fullPage:true});
 });
