@@ -53,6 +53,7 @@ it("enforces scoped photography, reservations, revisions, private deliveries and
   expect(()=>service("reserve",data)).toThrow();
   expect(()=>service("configure",{...configured,backup_verified_at:null})).toThrow();
   const waiver=readFileSync("setup/shooting-media-v2.sql","utf8");sql(waiver);sql(waiver);
+  const scopedConfiguration=readFileSync("setup/shooting-media-v3.sql","utf8");sql(scopedConfiguration);sql(scopedConfiguration);
   service("configure",{...configured,backup_verified_at:null});
   const file=JSON.parse(service("reserve",data)),id=file.id;
   expect(JSON.parse(service("reserve",data)).id).toBe(id);
