@@ -8,6 +8,26 @@ Le indicazioni precedenti sul backup obbligatorio riportate sotto sono superate 
 
 # Archivio fotografico EPOCAR
 
+## Attivazione del 2 dicembre 2026
+
+- Ambiente Coolify `shooting-media` (`lvby8pbzeqlyjydgmnheale9`), applicazione
+  `rzrkdjn8z7mvvnu2w06kkloa`, nel solo progetto EpocarPC.
+- Migrazioni v1, v2 e **shooting-media-v3.sql** applicate dal proprietario.
+  La v3 aggiunge il filtro sulla riga di configurazione richiesto da Supabase safe-update;
+  non disabilitare questa protezione.
+- Configurazione Garage incorporata nell'immagine `Dockerfile.garage`: nessun bind mount
+  relativo del file TOML, che Coolify può risolvere come directory assente.
+- DNS A `foto` e `s3-foto` verso `92.42.46.188`, HTTPS verificato per entrambi.
+- Bucket privato, CORS limitato a `https://epocarpc.com`, pulizia multipart configurata.
+- Upload attivi; quota 20 GiB, massimo file 25 MiB, massimo 40 megapixel,
+  margine disco 10 GiB. Circa 127 GiB liberi al controllo; contenitore media limitato a 1 GiB.
+- `/health` pubblico verificato: `ready: true`, `uploads_enabled: true`.
+  Accesso anonimo all'area fotografica reindirizzato al login.
+- Backup non configurato per decisione esplicita del proprietario, attestazione lasciata vuota.
+  Il traffico incluso dal fornitore resta da documentare; non è misurato dal preflight.
+- Test SQL isolati superati anche applicando la v3 due volte. Resta la prima consegna reale
+  completa con account fotografo/destinatario: nessuna foto o prenotazione reale usata nei controlli.
+
 Risorsa dedicata nel progetto Coolify **EpocarPC** b51m2xv0i8hcc2wlpjw17g2v.
 Non modificare CMS, audio/video, altri progetti, rete condivisa o configurazioni del server.
 
