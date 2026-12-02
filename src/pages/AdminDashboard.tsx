@@ -11,6 +11,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { CalendarDays, Newspaper, Images, ClipboardList, Handshake, Users, ShieldCheck, Landmark, Plus, Pencil, Trash2, LogOut, ArrowUpRight, Search, RefreshCw } from "lucide-react";
+const ShootingPhotoManager = lazy(() => import("@/components/shooting/ShootingPhotoManager"));
 const ShootingAgenda = lazy(() => import("@/components/admin/ShootingAgenda"));
 const BenefitsTab = lazy(() => import("@/components/admin/BenefitsTab"));
 const ItinerariesTab = lazy(() => import("@/components/admin/ItinerariesTab"));
@@ -31,6 +32,7 @@ const sections = [
   { value: "articles", label: "News", description: "Le notizie online, le bozze e le prossime uscite.", icon: Newspaper },
   { value: "itinerari", label: "Itinerari", description: "Percorsi editoriali e della community, segnalazioni e revisione.", icon: CalendarDays, adminOnly: true },
   { value: "convenzioni", label: "Convenzioni", description: "Gestisci i vantaggi riservati ai soci e le condizioni per usufruirne.", icon: Handshake, adminOnly: true },
+  { value: "shooting-foto", label: "Foto shooting", description: "Carica e smista le fotografie delle serate.", icon: Images },
   { value: "gallery", label: "Gallery", description: "Le immagini che raccontano la community.", icon: Images },
   { value: "registrations", label: "Iscrizioni eventi", description: "Partecipanti e prenotazioni, raccolti per evento.", icon: ClipboardList },
   { value: "association", label: "Associazione", description: "Documenti, presentazione e richieste di adesione.", icon: Landmark },
@@ -154,6 +156,7 @@ export default function AdminDashboard() {
           <TabsContent value="gallery" className="m-0"><GalleryTab userId={user?.id} /></TabsContent>
           <TabsContent value="registrations" className="m-0"><RegistrationsTab /></TabsContent>
           <TabsContent value="association" className="m-0"><AssociationTab /></TabsContent>
+          {(isAdmin || isStaff) && <TabsContent value="shooting-foto"><ShootingPhotoManager /></TabsContent>}
           {isAdmin && user && <TabsContent value="shooting"><ShootingAgenda owner={user.id} /></TabsContent>}
           {isAdmin && <TabsContent value="users" className="m-0"><UsersTab /></TabsContent>}
           {isAdmin && <TabsContent value="role-audit" className="m-0"><RoleAuditTab /></TabsContent>}

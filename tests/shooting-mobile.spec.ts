@@ -169,6 +169,7 @@ test("il foglio stampa solo veicoli confermati della serata e la scelta immagini
   await page.getByText("Calendario e sincronizzazione").click();
   await expect(page.getByRole("link", { name: /Prepara evento in Google Calendar/ })).toHaveAttribute("href", /dates=20261203T183000%2F20261203T185000/);
   await page.getByRole("button", { name: "Shooting · Gallery" }).click();
+  await page.getByText("Consegne precedenti su Supabase", { exact: true }).click();
   await expect(page.getByRole("heading", { name: "Prepara uno scatto" })).toBeVisible();
   await page.getByLabel("Foto della serata").setInputFiles("src/assets/hero-car.jpg");
   await page.getByText("Esporta una copia locale").click();

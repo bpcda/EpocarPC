@@ -3,7 +3,7 @@ export function galleryPreview(image: PublicGalleryImage) {
   if (image.thumbnail_url) {
     try {
       const original = new URL(image.image_url), thumb = new URL(image.thumbnail_url);
-      if (thumb.protocol === "https:" && thumb.origin === original.origin && !thumb.username && !thumb.password && !thumb.search && !thumb.hash && thumb.pathname.startsWith("/storage/v1/object/public/gallery/")) return thumb.href;
+      if (thumb.protocol === "https:" && thumb.origin === original.origin && !thumb.username && !thumb.password && !thumb.search && !thumb.hash && (thumb.pathname.startsWith("/storage/v1/object/public/gallery/") || (thumb.origin === "https://foto.epocarpc.com" && /^\/public\/[0-9a-f-]{36}\/full$/.test(original.pathname) && thumb.pathname === original.pathname.replace(/\/full$/, "/thumb")))) return thumb.href;
     } catch { /* legacy image */ }
   }
   return image.image_url;

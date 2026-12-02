@@ -1,3 +1,4 @@
+import ShootingMemberMedia from "./ShootingMemberMedia";
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -96,6 +97,7 @@ export default function MyPhotos({ owner }: { owner: string }) {
   return (
     <section className="space-y-4">
       <h2 className="text-3xl font-headline">Le mie foto</h2>
+      <ShootingMemberMedia owner={owner}/>
       {photos.isPending ? <p>Caricamento…</p> : photos.isError
         ? (
           <p role="alert">

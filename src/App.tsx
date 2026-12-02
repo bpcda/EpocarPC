@@ -25,6 +25,7 @@ const Adesione = lazy(() => import("./pages/Adesione.tsx"));
 const AdminDashboard = lazy(() => import("./pages/AdminDashboard.tsx"));
 const AdminEventEditor = lazy(() => import("./pages/AdminEventEditor.tsx"));
 const AdminArticleEditor = lazy(() => import("./pages/AdminArticleEditor.tsx"));
+const ShootingPhotos = lazy(() => import("./pages/ShootingPhotos"));
 const ShootingFieldSheet = lazy(() => import("./pages/ShootingFieldSheet"));
 import ProtectedRoute from "./components/ProtectedRoute.tsx";
 import UserProtectedRoute from "./components/UserProtectedRoute.tsx";
@@ -62,6 +63,7 @@ function AppRoutes() {
            <Route path="/associazione" element={<Associazione />} />
            <Route path="/associazione/iscrizione" element={<Adesione />} />
           <Route path="/gallery" element={<Gallery />} />
+          <Route path="/shooting/foto" element={<UserProtectedRoute><ShootingPhotos /></UserProtectedRoute>} />
           <Route path="/natale-su-ruote/shooting" element={<Shooting />} />
           <Route path="/natale-su-ruote/shooting/richiesta" element={<UserProtectedRoute><Shooting booking /></UserProtectedRoute>} />
           <Route path="/eventi" element={<Eventi />} />
