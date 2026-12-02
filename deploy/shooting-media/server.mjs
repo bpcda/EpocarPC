@@ -150,6 +150,7 @@ export async function createMediaService(env,{store:providedStore,service:provid
    await call("publication_deleted",{id:item.id});
   }
   for(const item of batch.files){
+   if(item.lease_until&&Date.parse(item.lease_until)>Date.now())continue;
    await store.abort(item.id,item.upload_id);
    await store.removePrefix("incoming/"+item.id);
    await store.removePrefix("private/"+item.id+"/");
@@ -180,6 +181,7 @@ export async function createMediaService(env,{store:providedStore,service:provid
   const send=(status,value)=>{res.statusCode=status;res.setHeader("Content-Type","application/json");res.end(JSON.stringify(value));};
   try {
    const url=new URL(req.url,"http://internal");
+   if(url.pathname==="/"&&req.method==="GET"){res.statusCode=302;res.setHeader("Location",origin+"/shooting/foto");res.end();return;}
    if(req.method==="OPTIONS"){res.setHeader("Access-Control-Allow-Methods","GET, POST, OPTIONS");res.setHeader("Access-Control-Allow-Headers","authorization, content-type");res.statusCode=204;res.end();return;}
    if(url.pathname==="/health"&&req.method==="GET"){send(200,{ready:true,uploads_enabled:capacity.enabled});return;}
    const publicMatch=url.pathname.match(/^\/public\/([0-9a-f-]{36})\/(full|thumb)$/);

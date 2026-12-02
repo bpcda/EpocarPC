@@ -8,6 +8,18 @@ Le indicazioni precedenti sul backup obbligatorio riportate sotto sono superate 
 
 # Archivio fotografico EPOCAR
 
+## Eliminazione degli scatti
+
+Applicare anche `setup/shooting-media-v4.sql` prima del frontend aggiornato.
+La selezione multipla permette di eliminare foto non più necessarie, con conferma.
+Solo gli amministratori possono eliminare foto già consegnate; le copie pubblicate
+devono prima essere ritirate dalla Gallery. Un'elaborazione attiva va lasciata terminare.
+L'operazione revoca nuove letture e registra l'intervento; i link già emessi scadono entro
+60 secondi. La quota resta impegnata fino alla pulizia fisica: almeno un'ora di attesa
+per far scadere le firme di upload, poi il successivo ciclo di manutenzione.
+La radice `https://foto.epocarpc.com` reindirizza all'area fotografica del sito;
+S3 resta privato e non offre una pagina da navigare senza autorizzazione.
+
 ## Attivazione del 2 dicembre 2026
 
 - Ambiente Coolify `shooting-media` (`lvby8pbzeqlyjydgmnheale9`), applicazione

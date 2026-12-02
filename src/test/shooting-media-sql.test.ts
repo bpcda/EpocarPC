@@ -54,6 +54,7 @@ it("enforces scoped photography, reservations, revisions, private deliveries and
   expect(()=>service("configure",{...configured,backup_verified_at:null})).toThrow();
   const waiver=readFileSync("setup/shooting-media-v2.sql","utf8");sql(waiver);sql(waiver);
   const scopedConfiguration=readFileSync("setup/shooting-media-v3.sql","utf8");sql(scopedConfiguration);sql(scopedConfiguration);
+  const deletion=readFileSync("setup/shooting-media-v4.sql","utf8");sql(deletion);sql(deletion);
   service("configure",{...configured,backup_verified_at:null});
   const file=JSON.parse(service("reserve",data)),id=file.id;
   expect(JSON.parse(service("reserve",data)).id).toBe(id);
@@ -80,6 +81,8 @@ it("enforces scoped photography, reservations, revisions, private deliveries and
   expect(()=>deliver(other)).toThrow();
   deliver(photographer);deliver(photographer);
   const firstExpiry=sql("select expires_at from shooting_media_files");
+  expect(()=>asUser(photographer,"select shooting_media_delete('"+id+"',3)")).toThrow();
+  expect(()=>asUser(staff,"select shooting_media_delete('"+id+"',3)")).toThrow();
   const access=(actor:string)=>asUser(actor,"select shooting_media_access('"+id+"','full')");
   expect(access(member)).toContain("private/");expect(()=>access(other)).toThrow();
   expect(JSON.parse(asUser(member,"select my_shooting_media()"))).toHaveLength(1);
@@ -96,6 +99,7 @@ it("enforces scoped photography, reservations, revisions, private deliveries and
   expect(()=>service("publication",{id:pub})).toThrow();
   sql("update shooting_requests set gallery_permission=true where id='"+request+"'");
   service("publication",{id:pub});expect(sql("select count(*) from gallery_images")).toBe("1");
+  expect(()=>asUser(admin,"select shooting_media_delete('"+id+"',6)")).toThrow();
   expect(service("public",{id:pub,variant:"thumb"})).toContain("public/");
   expect(()=>assign(admin,[request2],6)).toThrow();
   // Public delivery survives expiration; the private original and recipient access do not.
@@ -112,8 +116,18 @@ it("enforces scoped photography, reservations, revisions, private deliveries and
   grant(false);expect(()=>workspace()).toThrow();
   // Concurrency uses the singleton settings lock: a reserved upload consumes the remaining quota.
   service("configure",{...configured,quota_bytes:9000000});
-  service("reserve",{...data,actor:staff,sha256:"b".repeat(64)});
+  const removable=JSON.parse(service("reserve",{...data,actor:staff,sha256:"b".repeat(64)}));
   expect(()=>service("reserve",{...data,actor:staff,sha256:"c".repeat(64)})).toThrow();
+  expect(()=>asUser(other,"select shooting_media_delete('"+removable.id+"',0)")).toThrow();
+  expect(()=>asUser(staff,"select shooting_media_delete('"+removable.id+"',1)")).toThrow();
+  asUser(staff,"select shooting_media_delete('"+removable.id+"',0)");
+  asUser(staff,"select shooting_media_delete('"+removable.id+"',0)");
+  expect(sql("select state='purging' and expires_at<=now() and lease_until>now() from shooting_media_files where id='"+removable.id+"'")).toBe("t");
+  expect(workspace(staff).files.some((f:{id:string})=>f.id===removable.id)).toBe(false);
+  expect(sql("select count(*) from shooting_media_audit where photo_id='"+removable.id+"' and action='delete'")).toBe("1");
+  expect(JSON.parse(service("cleanup")).files.some((f:{id:string})=>f.id===removable.id)).toBe(false);
+  sql("update shooting_media_files set lease_until=now()-interval '1 second' where id='"+removable.id+"'");
+  expect(JSON.parse(service("cleanup")).files.some((f:{id:string})=>f.id===removable.id)).toBe(true);
 
  } finally {docker(["rm","-f",name]);}
 },120000);

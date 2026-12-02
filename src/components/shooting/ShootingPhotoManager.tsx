@@ -94,7 +94,7 @@ export default function ShootingPhotoManager({initialDay=""}:{initialDay?:string
  const picked=photos.filter(photo=>selected.includes(photo.id));
  const detail=photos.find(photo=>photo.id===inspect);
  const ready=(photo:MediaFile)=>photo.state==="ready"&&Date.parse(photo.expires_at)>Date.now();
- const canSelect=(photo:MediaFile)=>ready(photo)&&(!photo.delivered_at||ctx?.admin===true);
+ const canSelect=(photo:MediaFile)=>photo.state!=="processing"&&(!photo.delivered_at||ctx?.admin===true);
  const refresh=async()=>{await Promise.all([query.refetch(),context.refetch()]);};
  function changeDay(value:string){if(uploading||busy)return;setDay(value);setPlates({});setSelected([]);setInspect(undefined);setSlotFilter("");setRecipientFilter("");setMessage("");}
  function resetSelection(){setSelected([]);}
@@ -114,16 +114,17 @@ export default function ShootingPhotoManager({initialDay=""}:{initialDay?:string
   try{await Promise.all([worker(),worker()]);}
   finally{if(controller.signal.aborted)setQueue(current=>current.map(item=>item.status==="waiting"?{...item,status:"error",error:"Non caricato: riseleziona il file per riprendere."}:item));setUploading(false);abort.current=undefined;if(input.current)input.current.value="";await refresh();}
  }
- async function batchAction(kind:"assign"|"deliver"){
+ async function batchAction(kind:"assign"|"deliver"|"delete"){
   if(!picked.length||busy)return;
+  if(kind==="delete"&&!window.confirm("Eliminare definitivamente "+picked.length+" foto? I destinatari perderanno l’accesso. L’operazione non può essere annullata."))return;
   if(kind==="deliver"&&!window.confirm("Consegnare "+picked.length+" foto ai destinatari indicati? Da ora avranno 30 giorni per scaricarle."))return;
   setBusy(true);setMessage("");let success=0;const failures:string[]=[];
   for(const photo of picked){
-   try{await mediaCommand(kind==="assign"?"shooting_media_assign":"shooting_media_deliver",
+   try{await mediaCommand(kind==="assign"?"shooting_media_assign":kind==="delete"?"shooting_media_delete":"shooting_media_deliver",
     kind==="assign"?{p_id:photo.id,p_revision:photo.revision,p_slot:slot,p_requests:recipients}:{p_id:photo.id,p_revision:photo.revision});success++;}
    catch(error){failures.push(photo.filename+": "+(error instanceof Error?error.message:mediaError(error)));}
   }
-  setMessage(success+" foto "+(kind==="assign"?"assegnate":"consegnate")+(failures.length?". "+failures.join(" · "):"."));
+  setMessage(success+" foto "+(kind==="assign"?"assegnate":kind==="delete"?"eliminate. Lo spazio sarà liberato dopo la pulizia automatica":"consegnate")+(failures.length?". "+failures.join(" · "):"."));
   if(!failures.length){setSelected([]);setAssigning(false);}
   await refresh();setBusy(false);
  }
@@ -200,8 +201,10 @@ export default function ShootingPhotoManager({initialDay=""}:{initialDay?:string
   </>}
   {selected.length>0&&<div className="fixed bottom-2 left-1/2 z-40 flex w-[calc(100%-1rem)] max-w-6xl -translate-x-1/2 flex-wrap items-center gap-2 border bg-background p-3 shadow-lg" aria-label="Azioni sulle foto selezionate">
    <strong className="mr-auto text-sm">{selected.length} foto selezionate</strong>
-   <Button variant="outline" disabled={busy||uploading} onClick={()=>{setSlot(picked[0]?.slot_id??"");setRecipients([]);setPlates({});setMessage("");setAssigning(true);}}>Assegna le foto selezionate</Button>
-   <Button disabled={busy||uploading||picked.some(p=>!p.slot_id||!p.recipients.length||!!p.delivered_at)} onClick={()=>void batchAction("deliver")}>Consegna</Button>
+   <Button variant="outline" disabled={busy||uploading||picked.some(p=>!ready(p))} onClick={()=>{setSlot(picked[0]?.slot_id??"");setRecipients([]);setPlates({});setMessage("");setAssigning(true);}}>Assegna le foto selezionate</Button>
+   <Button disabled={busy||uploading||picked.some(p=>!ready(p)||!p.slot_id||!p.recipients.length||!!p.delivered_at)} onClick={()=>void batchAction("deliver")}>Consegna</Button>
+   <Button variant="destructive" disabled={busy||uploading||picked.some(p=>!!p.gallery_id||(!ctx.admin&&!!p.delivered_at))} onClick={()=>void batchAction("delete")}>Elimina foto selezionate</Button>
+   {picked.some(p=>!!p.gallery_id)&&<p className="w-full text-xs">Per eliminare foto pubblicate, ritirale prima dalla Gallery tramite “Apri foto”.</p>}
   </div>}
   {message&&<p className="whitespace-pre-wrap break-words border-l-4 border-primary bg-card p-3 text-sm" role="status">{message}</p>}
   {ctx.admin&&day&&<details className="space-y-3 border p-4"><summary className="cursor-pointer font-semibold">Accesso dei fotografi alla serata</summary>
