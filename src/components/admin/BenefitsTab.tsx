@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { benefitsTable, useBenefits, type MemberBenefit } from "@/lib/member-benefits";
+import { benefitsTable, useManagedBenefits, type MemberBenefit } from "@/lib/member-benefits";
 import { benefitLogo, socialLinks } from "@/lib/benefit-media";
 import { ArrowUpRight, Pencil, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 
 export default function BenefitsTab({ owner }: { owner: string }) {
-  const list = useBenefits(owner);
+  const list = useManagedBenefits(owner);
   const cache = useQueryClient();
   const [editing, setEditing] = useState<MemberBenefit | null>(null);
   const [busy, setBusy] = useState(false);
