@@ -3,12 +3,14 @@ import { Link } from "react-router-dom";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import PageMeta from "@/components/PageMeta";
+import { useAuth } from "@/hooks/use-auth";
 import { socialUrl } from "@/lib/benefit-media";
 import { useBenefits } from "@/lib/member-benefits";
 import raduno from "@/assets/community-gathering.jpeg";
 
 export default function Convenzioni() {
-  const offers = useBenefits();
+  const { user } = useAuth();
+  const offers = useBenefits(user?.id);
   return <>
     <PageMeta title="Convenzioni per i soci — EPOCAR" description="Sconti e agevolazioni riservati ai soci dalle attività convenzionate con EPOCAR." path="/convenzioni" />
     <Navbar />
@@ -17,7 +19,7 @@ export default function Convenzioni() {
         <div className="mx-auto grid max-w-7xl items-end gap-8 px-6 lg:grid-cols-2 lg:px-8">
           <div className="pb-2 lg:pb-14">
             <h1 className="font-headline text-6xl leading-none tracking-wide md:text-8xl">Convenzioni per i soci</h1>
-            <p className="mt-6 max-w-lg text-lg leading-relaxed">Le attività convenzionate riservano ai soci EPOCAR sconti, servizi o altre agevolazioni. Per ogni proposta trovi qui le condizioni e come usufruirne.</p>
+            <p className="mt-6 max-w-lg text-lg leading-relaxed">Scopri gli sconti e le agevolazioni delle attività convenzionate con EPOCAR. Le istruzioni per usufruirne sono visibili ai soci attivi che hanno effettuato l’accesso.</p>
           </div>
           <img src={raduno} alt="" className="h-48 w-full object-cover sm:h-64 lg:h-80" />
         </div>
@@ -44,7 +46,7 @@ export default function Convenzioni() {
                   <p className="whitespace-pre-line">{offer.benefit}</p>
               <dl className="space-y-3">
                 {offer.conditions && <div><dt className="font-semibold">Condizioni e validità</dt><dd className="whitespace-pre-line">{offer.conditions}</dd></div>}
-                <div><dt className="font-semibold">Come usufruirne</dt><dd className="whitespace-pre-line">{offer.redemption}</dd></div>
+                {offer.redemption && <div><dt className="font-semibold">Come usufruirne</dt><dd className="whitespace-pre-line">{offer.redemption}</dd></div>}
               </dl>
               {offer.social_links?.length ? <ul aria-label={`Profili social di ${offer.business}`} className="flex flex-wrap gap-x-4 gap-y-2">
                 {offer.social_links.map(link=>{

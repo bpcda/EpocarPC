@@ -13,18 +13,30 @@ export interface MemberBenefit {
   logo?: string | null;
   social_links?: string[];
 }
-export const benefitsTable = () => (supabase as SupabaseClient).from("member_benefits");
-export function useBenefits(owner?: string) {
+type PublicBenefit = Omit<MemberBenefit, "redemption"> & { redemption: string | null };
+
+const db = supabase as SupabaseClient;
+export const benefitsTable = () => db.from("member_benefits");
+
+export function useBenefits(viewer?: string) {
+  return useBenefitList<PublicBenefit>(viewer, false);
+}
+
+export function useManagedBenefits(owner: string) {
+  return useBenefitList<MemberBenefit>(owner, true);
+}
+
+function useBenefitList<T extends PublicBenefit>(viewer: string | undefined, manage: boolean) {
   return useQuery({
-    queryKey: ["member-benefits", owner ?? "public"],
-    gcTime: owner ? 0 : undefined,
+    queryKey: ["member-benefits", manage ? "manage" : "public", viewer ?? null],
+    gcTime: viewer ? 0 : undefined,
     queryFn: async () => {
-      let query = benefitsTable().select("*").order("business").order("id");
-      if (!owner) query = query.eq("published", true);
-      const { data, error } = await query;
-      if (!owner && error?.code === "PGRST205") return [] as MemberBenefit[];
+      const { data, error } = await db.rpc("list_member_benefits", {
+        _viewer: viewer ?? null,
+        _manage: manage,
+      });
       if (error) throw error;
-      return data as MemberBenefit[];
+      return data as T[];
     },
   });
 }
